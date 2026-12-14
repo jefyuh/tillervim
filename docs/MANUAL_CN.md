@@ -828,7 +828,7 @@ index 那一侧有未保存的修改时不会关闭：在那里 `:w` 会暂存�
 
 `<C-/>` 打开普通编号终端，`<Space>an` 新建 AI chat。终端 Normal 模式下的
 `,1`–`,9` 选择编号，再按不会关闭。`al` 切 chat，`ac` 隐藏/恢复上次 chat，
-`af` 聚焦，`az`（或在 Normal / Insert / Terminal 模式下直接按 `<C-.>`，与左侧跳转键 `<C-,>` 成对）将右侧 AI chat 切换全屏并在取消全屏时回到原窗口，`ai` 编辑 prompt。
+`af` 聚焦，`az`（或在 Normal / Insert / Terminal 模式下直接按 `<C-.>`）让当前 AI 对话铺满编辑区，保留标签栏和状态栏。再按一次恢复面板和原来的焦点。切回编辑窗口也会让面板归位。`ai` 编辑 prompt。
 
 原生终端支持 Codex、Antigravity、Kimi Code 和 OpenCode。四种终端均有可单独选择的 ACP 入口，OpenAI HTTP 另选。见[终端与聊天配置](SETUP_CN.md)。
 `an` 列出传输方式、计费和可用性；运行中的原生入口复用同一会话。显示一个目标只隐藏

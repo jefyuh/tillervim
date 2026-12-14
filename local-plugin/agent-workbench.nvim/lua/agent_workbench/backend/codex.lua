@@ -92,7 +92,7 @@ end
 
 local function show_and_focus(term)
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.api.nvim_win_get_config(win).relative == "" and vim.api.nvim_win_get_buf(win) == term.buf then
+    if vim.api.nvim_win_get_buf(win) == term.buf and require("agent_workbench.context").panel_window(win) then
       vim.api.nvim_set_current_win(win)
       enter_insert(term, win)
       return

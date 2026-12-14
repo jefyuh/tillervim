@@ -354,8 +354,7 @@ local function find_panel_win(buf)
   if not api.nvim_buf_is_valid(buf) then return nil end
   local tab = api.nvim_get_current_tabpage()
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
-    if api.nvim_win_is_valid(win)
-      and api.nvim_win_get_config(win).relative == ""
+    if require("agent_workbench.context").panel_window(win)
       and api.nvim_win_get_buf(win) == buf
     then
       return win

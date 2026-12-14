@@ -70,7 +70,9 @@ return {
       editor_win = function() return require("editor_core.window").editor_win() end,
       origin_tab = function(tab) return require("editor_core.window").origin_tab(tab) end,
       notify_error = function(err) return require("editor_core.vim_error").notify(err) end,
-      toggle_zoom = function(win) return require("editor_core.window").toggle_zoom(win) end,
+      toggle_zoom = function(win)
+        return require("editor_core.window").toggle_zoom(win, require("agent_workbench.state").panel.position or "right")
+      end,
     }
     return opts
   end,

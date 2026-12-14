@@ -213,24 +213,35 @@ local function restore_edgebars()
   require("edgy.layout").update()
 end
 
---- Give `target_win` (default: current window) the whole tabpage, and put the
---- layout back on the next call.
----
---- `wincmd _` / `wincmd |` alone are undone a tick later when edgy owns panels
---- in the tabpage, and are no-ops beside non-edgy `winfixwidth` splits. So:
---- 1. Snapshot fixed-panel baseline sizes before changing geometry.
---- 2. Collapse every other edgy edgebar; if `win` itself belongs to an edgebar,
----    raise its window-local `edgy_width`/`edgy_height` to fill the tabpage so
----    edgy's own relayout keeps it expanded without touching other tabpages.
---- 3. Temporarily clear `winfixwidth`/`winfixheight` on sibling splits so plain
----    splits yield space too, and auto-restore if `win` closes while zoomed.
----@param target_win? integer
----@return boolean zoomed true when `win` is now zoomed, false when restored
-local function zoomed_win_in_tab(tab)
-  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(tab or 0)) do
-    if vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_config(w).relative == "" and vim.w[w].zoomed then
-      return w
-    end
+local function fullscreen_config()
+  local top = vim.fn.win_screenpos(1)[1] - 1
+  local bottom = vim.o.cmdheight + (vim.o.laststatus == 0 and 0 or 1)
+  return {
+    relative = "editor", row = top, col = 0, border = "none", zindex = 30,
+    width = vim.o.columns, height = math.max(1, vim.o.lines - top - bottom),
+  }
+end
+
+local function float_panel(win, side)
+  local state = {
+    win = win, side = side, width = vim.api.nvim_win_get_width(win),
+    edgy_disable = vim.w[win].edgy_disable, layout = vim.fn.winlayout(),
+    restore = vim.fn.winrestcmd(), columns = vim.o.columns, lines = vim.o.lines,
+  }
+  vim.api.nvim_win_set_config(win, fullscreen_config())
+  vim.w[win].edgy_disable = true
+  if edgy_editor() then require("edgy.layout").update() end
+  return state
+end
+
+local function dock_panel(state)
+  local win = state.win
+  vim.api.nvim_win_set_config(win, { split = state.side, win = -1, width = state.width })
+  vim.w[win].edgy_disable = state.edgy_disable
+  if edgy_editor() then require("edgy.layout").update() end
+  if state.columns == vim.o.columns and state.lines == vim.o.lines
+    and vim.deep_equal(state.layout, vim.fn.winlayout()) then
+    vim.cmd(state.restore)
   end
 end
 
@@ -244,19 +255,17 @@ local function restore_winfix(winfix)
 end
 
 local function unzoom_current_tab()
-  local z = zoomed_win_in_tab(0)
   local state = vim.t.window_zoom
+  if not state then return end
+  local win = state.win
+  if state.side and vim.api.nvim_win_is_valid(win) then dock_panel(state) end
   vim.t.window_zoom = nil
-  if z then
-    vim.w[z].zoomed = false
-    pcall(vim.api.nvim_del_augroup_by_name, "window_zoom_" .. z)
+  pcall(vim.api.nvim_del_augroup_by_name, "window_zoom_" .. win)
+  if vim.api.nvim_win_is_valid(win) and state.edgy_dim then
+    vim.w[win][state.edgy_dim] = state.edgy_prev
   end
-  if state and state.win and vim.api.nvim_win_is_valid(state.win) then
-    vim.w[state.win].zoomed = false
-    pcall(vim.api.nvim_del_augroup_by_name, "window_zoom_" .. state.win)
-    if state.edgy_dim then vim.w[state.win][state.edgy_dim] = state.edgy_prev end
-  end
-  restore_winfix(state and state.winfix)
+  if state.side then return end
+  restore_winfix(state.winfix)
   restore_edgebars()
   M.equalize_respecting_fixed()
 end
@@ -265,20 +274,20 @@ end
 ---@return boolean
 function M.is_zoomed(win)
   win = win or vim.api.nvim_get_current_win()
-  return vim.api.nvim_win_is_valid(win) and vim.w[win].zoomed == true
+  if not vim.api.nvim_win_is_valid(win) then return false end
+  local state = vim.t[vim.api.nvim_win_get_tabpage(win)].window_zoom
+  return state ~= nil and state.win == win
 end
 
-function M.toggle_zoom(target_win)
-  local win = target_win or vim.api.nvim_get_current_win()
-  if not vim.api.nvim_win_is_valid(win) then return false end
-  if vim.w[win].zoomed then
-    unzoom_current_tab()
-    return false
-  end
-  if zoomed_win_in_tab(0) or vim.t.window_zoom then
-    unzoom_current_tab()
-  end
-
+--- `wincmd _` / `wincmd |` alone are undone a tick later when edgy owns panels
+--- in the tabpage, and are no-ops beside non-edgy `winfixwidth` splits. So:
+--- 1. Snapshot fixed-panel baseline sizes before changing geometry.
+--- 2. Collapse every other edgy edgebar; if `win` itself belongs to an edgebar,
+---    raise its window-local `edgy_width`/`edgy_height` to fill the tabpage so
+---    edgy's own relayout keeps it expanded without touching other tabpages.
+--- 3. Temporarily clear `winfixwidth`/`winfixheight` on sibling splits so plain
+---    splits yield space too, and auto-restore if `win` closes while zoomed.
+local function zoom_split(win)
   -- Ensure a newly opened panel is registered in edgy before inspecting it, and
   -- record fixed-panel target widths/heights while still at normal sizes.
   if package.loaded["edgy"] and not edgy_win(win) then
@@ -316,18 +325,50 @@ function M.toggle_zoom(target_win)
     vim.cmd.wincmd("_")
     vim.cmd.wincmd("|")
   end)
-  vim.w[win].zoomed = true
-  vim.t.window_zoom = { win = win, edgy_dim = edgy_dim, edgy_prev = edgy_prev, winfix = winfix }
+  return { win = win, edgy_dim = edgy_dim, edgy_prev = edgy_prev, winfix = winfix }
+end
+
+--- Give `target_win` (default: current window) the whole tabpage, and put the
+--- layout back on the next call.
+---@param target_win? integer
+---@return boolean zoomed true when `win` is now zoomed, false when restored
+function M.toggle_zoom(target_win, panel_side)
+  local win = target_win or vim.api.nvim_get_current_win()
+  if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_tabpage(win) ~= vim.api.nvim_get_current_tabpage() then
+    return false
+  end
+  if vim.t.window_zoom then
+    local restoring = M.is_zoomed(win)
+    unzoom_current_tab()
+    if restoring then return false end
+  end
+
+  vim.t.window_zoom = panel_side and float_panel(win, panel_side) or zoom_split(win)
 
   local tab = vim.api.nvim_win_get_tabpage(win)
   local group = vim.api.nvim_create_augroup("window_zoom_" .. win, { clear = true })
+  if panel_side then
+    vim.api.nvim_create_autocmd("WinEnter", {
+      group = group,
+      callback = function()
+        if vim.api.nvim_get_current_tabpage() == tab and vim.api.nvim_get_current_win() ~= win
+          and vim.api.nvim_win_get_config(0).relative == "" and vim.api.nvim_win_is_valid(win) then
+          unzoom_current_tab()
+        end
+      end,
+    })
+  end
   vim.api.nvim_create_autocmd("WinClosed", {
     group = group,
     pattern = tostring(win),
     once = true,
     callback = function()
       vim.schedule(function()
-        if not vim.api.nvim_tabpage_is_valid(tab) or not vim.t[tab].window_zoom then return end
+        if not vim.api.nvim_tabpage_is_valid(tab) then
+          pcall(vim.api.nvim_del_augroup_by_id, group)
+          return
+        end
+        if (vim.t[tab].window_zoom or {}).win ~= win then return end
         local wins = vim.api.nvim_tabpage_list_wins(tab)
         for _, w in ipairs(wins) do
           if vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_config(w).relative == "" then
@@ -568,17 +609,21 @@ end
 --- Runs wincmd = then restores fixed panels to their target sizes.
 --- Use on VimResized to redistribute editor space proportionally.
 function M.equalize_respecting_fixed()
-  local z = zoomed_win_in_tab(0)
-  if z then
-    local state = vim.t.window_zoom
-    if state and state.edgy_dim and package.loaded["edgy"] then
+  local state = vim.t.window_zoom
+  if state and vim.api.nvim_win_is_valid(state.win) then
+    local win = state.win
+    if state.side then
+      vim.api.nvim_win_set_config(win, fullscreen_config())
+      return
+    end
+    if state.edgy_dim and package.loaded["edgy"] then
       local is_width = state.edgy_dim == "edgy_width"
-      vim.w[z][state.edgy_dim] = is_width and vim.o.columns or vim.o.lines
+      vim.w[win][state.edgy_dim] = is_width and vim.o.columns or vim.o.lines
       require("edgy.layout").update()
-      vim.w[z][state.edgy_dim] = is_width and vim.api.nvim_win_get_width(z) or vim.api.nvim_win_get_height(z)
+      vim.w[win][state.edgy_dim] = is_width and vim.api.nvim_win_get_width(win) or vim.api.nvim_win_get_height(win)
       require("edgy.layout").update()
     end
-    vim.api.nvim_win_call(z, function()
+    vim.api.nvim_win_call(win, function()
       vim.cmd.wincmd("_")
       vim.cmd.wincmd("|")
     end)

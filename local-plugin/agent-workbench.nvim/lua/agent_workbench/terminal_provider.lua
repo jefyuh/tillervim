@@ -70,7 +70,9 @@ function M.hide(session)
   for _, w in ipairs(api.nvim_tabpage_list_wins(tab)) do
     if api.nvim_win_get_config(w).relative == "" then count = count + 1 end
   end
-  if count <= 1 then return false, { code = "only_window", message = "Cannot hide the only normal window" } end
+  if count <= 1 and api.nvim_win_get_config(win).relative == "" then
+    return false, { code = "only_window", message = "Cannot hide the only normal window" }
+  end
   local hidden, err = session.provider.hide(session.handle, tab)
   if hidden then session.win = nil end
   return hidden, err

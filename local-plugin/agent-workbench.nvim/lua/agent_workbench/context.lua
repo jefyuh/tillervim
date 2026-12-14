@@ -23,13 +23,17 @@ end
 function M.notify_error(err)
   return callback("notify_error", function(value) vim.notify(tostring(value), vim.log.levels.WARN) end, err)
 end
+function M.panel_window(win)
+  return vim.api.nvim_win_is_valid(win)
+    and (vim.api.nvim_win_get_config(win).relative == "" or vim.w[win].agent_zoomed == true)
+end
 function M.toggle_zoom(win)
-  return callback("toggle_zoom", function(target)
-    target = target or vim.api.nvim_get_current_win()
+  win = win or vim.api.nvim_get_current_win()
+  local zoomed = callback("toggle_zoom", function(target)
     if not vim.api.nvim_win_is_valid(target) then return false end
     if vim.w[target].agent_zoomed then
       local saved = vim.t.agent_zoom_state
-      vim.w[target].agent_zoomed, vim.t.agent_zoom_state = false, nil
+      vim.t.agent_zoom_state = nil
       for _, wf in ipairs(saved and saved.winfix or {}) do
         if type(wf) == "table" and wf.win and vim.api.nvim_win_is_valid(wf.win) then
           vim.wo[wf.win].winfixwidth, vim.wo[wf.win].winfixheight = wf.width, wf.height
@@ -53,9 +57,10 @@ function M.toggle_zoom(win)
       vim.cmd.wincmd("_")
       vim.cmd.wincmd("|")
     end)
-    vim.w[target].agent_zoomed = true
     vim.t.agent_zoom_state = { winfix = winfix, target_width = target_width }
     return true
   end, win)
+  if vim.api.nvim_win_is_valid(win) then vim.w[win].agent_zoomed = zoomed end
+  return zoomed
 end
 return M

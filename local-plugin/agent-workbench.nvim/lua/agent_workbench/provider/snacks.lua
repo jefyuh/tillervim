@@ -7,7 +7,7 @@ function M.open(request)
   local terminal = snacks.terminal.open(request.argv, {
     cwd = request.cwd, env = request.env, auto_insert = true, start_insert = true, auto_close = false,
     win = {
-      position = "right", width = request.width, bo = { filetype = "agent_terminal" },
+      position = "right", width = request.width, resize = false, bo = { filetype = "agent_terminal" },
       wo = { winfixwidth = true, winbar = "" },
       keys = { term_normal = false },
       on_buf = function(win)

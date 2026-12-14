@@ -29,6 +29,7 @@ end
 local function nonfloat(win)
   return api.nvim_win_is_valid(win) and api.nvim_win_get_config(win).relative == ""
 end
+local panel_window = require("agent_workbench.context").panel_window
 
 ---------------------------------------------------------------------------
 -- Items
@@ -132,7 +133,7 @@ function M.shown(tab)
   end
   local out, seen = {}, {}
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
-    local item = nonfloat(win) and by_buf[api.nvim_win_get_buf(win)]
+    local item = panel_window(win) and by_buf[api.nvim_win_get_buf(win)]
     if item and not seen[item.id] then
       seen[item.id] = true
       item.win = win
@@ -152,7 +153,7 @@ local function tab_showing(item)
   table.insert(tabs, 1, api.nvim_get_current_tabpage())
   for _, tab in ipairs(tabs) do
     for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
-      if nonfloat(win) and api.nvim_win_get_buf(win) == buf then return tab end
+      if panel_window(win) and api.nvim_win_get_buf(win) == buf then return tab end
     end
   end
 end
@@ -428,7 +429,7 @@ end
 function M.reveal(item)
   local buf = M.buf_of(item)
   for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
-    if buf and nonfloat(win) and api.nvim_win_get_buf(win) == buf then
+    if buf and panel_window(win) and api.nvim_win_get_buf(win) == buf then
       -- On screen here already, in whichever window: into it.
       api.nvim_set_current_win(win)
       if item.kind == "native" then
@@ -689,7 +690,7 @@ local function close_copies(shown)
     if item.kind == "chat" and M.state(item) == "elsewhere" then
       local buf = M.buf_of(item)
       for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
-        if nonfloat(win) and api.nvim_win_get_buf(win) == buf then
+        if panel_window(win) and api.nvim_win_get_buf(win) == buf then
           local others = vim.tbl_filter(function(w) return w ~= win and nonfloat(w) end, api.nvim_tabpage_list_wins(0))
           if #others > 0 then
             api.nvim_win_close(win, false)
@@ -750,14 +751,14 @@ local function zoom_shown_item(item, origin_win, prev_mode)
   local buf = M.buf_of(item)
   local chat_win
   for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
-    if buf and nonfloat(win) and api.nvim_win_get_buf(win) == buf then
+    if buf and panel_window(win) and api.nvim_win_get_buf(win) == buf then
       chat_win = win
       break
     end
   end
   if not chat_win then return end
   local normal_wins = vim.tbl_filter(nonfloat, api.nvim_tabpage_list_wins(0))
-  if #normal_wins <= 1 then
+  if #normal_wins <= 1 and nonfloat(chat_win) then
     M.reveal(item)
     return notify(("%s already fills this tab"):format(name(item)))
   end
@@ -860,7 +861,7 @@ local function on_buf_win_enter(ev)
   local buf = ev.buf
   if not api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype == "" then return end
   local win, tab = api.nvim_get_current_win(), api.nvim_get_current_tabpage()
-  if not nonfloat(win) then return end
+  if not panel_window(win) then return end
   local queued = entered[tab]
   entered[tab] = queued or {}
   table.insert(entered[tab], { win = win, buf = buf })

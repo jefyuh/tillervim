@@ -364,6 +364,16 @@ do
     end, notes)
     t.eq(#started_notes, 1, "cold <leader>ar announces Antigravity startup once")
 
+    local agy_win = vim.api.nvim_get_current_win()
+    local agy_channel = vim.bo.channel
+    ai.zoom()
+    vim.cmd("redraw!")
+    t.eq(vim.api.nvim_win_get_position(agy_win)[2], 0, "Antigravity covers the editor's first column")
+    t.eq(vim.api.nvim_win_get_width(agy_win), vim.o.columns, "Antigravity fills the terminal without a separator")
+    ai.zoom()
+    t.eq(vim.api.nvim_win_get_config(agy_win).relative, "", "Antigravity returns to a split")
+    t.ok(vim.bo.channel == agy_channel and agy_channel > 0, "zoom preserves the Antigravity PTY")
+
     -- Pressing <leader>ar while already active focuses the session and types nothing more into it.
     notes = {}
     local before_bytes = vim.fn.getfsize(stdin_out)

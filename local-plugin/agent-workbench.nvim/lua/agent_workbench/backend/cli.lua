@@ -81,7 +81,7 @@ function M.new(kind)
     end
     local win = backend.window()
     for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if vim.api.nvim_win_get_buf(candidate) == session.buf and vim.api.nvim_win_get_config(candidate).relative == "" then
+      if vim.api.nvim_win_get_buf(candidate) == session.buf and require("agent_workbench.context").panel_window(candidate) then
         win = candidate
         break
       end

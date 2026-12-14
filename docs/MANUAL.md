@@ -966,8 +966,10 @@ Use `<C-/>` for numbered shell terminals and `<Space>an` for a new AI chat.
 `,1`–`,9` choose terminals in Normal mode; they never close one by repeating the
 number. `<Space>al` switches AI chats, `<Space>ac` hides/restores the last one,
 `<Space>af` focuses it, `<Space>az` (or `<C-.>` from Normal, Insert, or Terminal
-mode, paired beside `<C-,>`) toggles fullscreen zoom on the right AI chat and
-restores your prior window on exit, and `<Space>ai` composes in the selected terminal or chat.
+mode, paired beside `<C-,>`) fills the editing area with the current AI chat,
+leaving the tabline and statusline visible. Press it again to restore the panel
+and your prior focus. Entering an editor split also docks the panel.
+`<Space>ai` composes in the selected terminal or chat.
 
 Native terminals include Codex, Antigravity, Kimi Code and OpenCode. Each also offers an optional ACP entry. OpenAI HTTP is selected separately. See the [transport matrix](SETUP.md#terminal-and-chat-providers). `<Space>an` shows transport and billing; a running native
 entry reuses the session. Showing one target hides the others in this tab only,

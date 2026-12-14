@@ -526,7 +526,7 @@ window.resize(dim, delta)
 -- layout back on the next call. Collapses other edgy bars first and, when `win`
 -- itself belongs to an edgy bar, raises its window-local `edgy_width`/`edgy_height`
 -- so edgy holds it expanded across relayouts without affecting other tabpages.
-window.toggle_zoom(target_win?)
+window.toggle_zoom(target_win?, panel_side?)
 window.is_zoomed(win?)
 
 -- `wincmd =`, then put every winfixwidth/winfixheight panel back to the size
@@ -553,6 +553,11 @@ window.blocks_global_prefixes(tabpage)
 window.protect_first_tab()
 
 ```
+
+For an AI panel, pass `"left"` or `"right"` as `panel_side` to `window.toggle_zoom`.
+The same window floats over the entire editing area until the next toggle or
+until focus moves to an editor split. It then docks on the specified side.
+Omit `panel_side` for ordinary split zoom (`sm`).
 
 ## Quitting (`editor_core.quit`)
 
