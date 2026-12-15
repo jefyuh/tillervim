@@ -971,7 +971,7 @@ leaving the tabline and statusline visible. Press it again to restore the panel
 and your prior focus. Entering an editor split also docks the panel.
 `<Space>ai` composes in the selected terminal or chat.
 
-Native terminals include Codex, Antigravity, Kimi Code and OpenCode. Each also offers an optional ACP entry. OpenAI HTTP is selected separately. See the [transport matrix](SETUP.md#terminal-and-chat-providers). `<Space>an` shows transport and billing; a running native
+Native terminals include Codex, Claude Code, Antigravity, Kimi Code and OpenCode. Each also offers an optional ACP entry. OpenAI HTTP is selected separately. See the [transport matrix](SETUP.md#terminal-and-chat-providers). `<Space>an` shows transport and billing; a running native
 entry reuses the session. Showing one target hides the others in this tab only,
 keeping their buffers/processes. A target shown in another tab is gone to with
 a notice. A terminal copy shown here remains the delivery target here. The
@@ -984,12 +984,12 @@ announced. `ab` adds the file, warning that native/ACP agents read disk.
 A CodeCompanion HTTP chat receives buffer text. A directory listing is refused;
 no Claude-only Oil action exists. From CodeDiff, chat keys use its origin tab.
 
-`ai` uses Codex's `ctrl+g` and `$EDITOR` to edit the actual input draft in this
+`ai` uses Codex's or Claude Code's `ctrl+g` and `$EDITOR` to edit the actual input draft in this
 Nvim. `<C-d>` returns it; cancel preserves the original. `<C-v>` stages an image
-for Codex's own attachment path after the editor closes and opens a companion
+for the CLI's own attachment path after the editor closes and opens a companion
 `Snacks.image` thumbnail card beside the prompt (`<M-p>` folds to a compact
 `[Image #N]` badge, `<M-n>` cycles multiple images). Inside any native agent
-terminal (`codex`, `agy`, `kimi`, `opencode`), `<C-v>` forwards the image paste
+terminal (`codex`, `claude`, `agy`, `kimi`, `opencode`), `<C-v>` forwards the image paste
 to the CLI while showing the same non-focusable thumbnail and `[Image #N]` badge
 in the panel's top-right corner (`<M-p>` or Normal `,p` folds, `<M-n>` cycles,
 `<M-x>` or Normal `,d` dismisses, and submitting with `<CR>` or cancelling with
@@ -997,9 +997,9 @@ in the panel's top-right corner (`<M-p>` or Normal `,p` folds, `<M-n>` cycles,
 from a different program has no agent owner and takes no agent seed or image.
 `ar` resumes, `aR` continues, `am` chooses a model. On a running session these
 focus it and type nothing, protecting drafts and approvals. `at`/`aT` read
-Codex JSONL transcripts independently of terminal scrollback.
+Codex or Claude JSONL transcripts independently of terminal scrollback.
 
-Select transports in personal `tillervim.json`. For custom providers, HTTP profiles, panel width, native argv or plugin paths, set `agent-workbench.nvim` options in personal `lua/plugins/`. `terminal.provider` may be `native`,
+Configure terminal, ACP and HTTP entries in `opts.providers` in personal `lua/plugins/agent.lua`. The same `agent-workbench.nvim` spec controls panel width/position, native argv and plugin paths. `terminal.provider` may be `native`,
 `snacks` or a custom embedded adapter. tmux frame composition is independent (`opts.native.codex.wrap_tmux = false` or `opts.native.antigravity.wrap_tmux = false` disables it). Its runner/watchdog/teardown preserve startup
 errors, CJK and scrollback and clean owned descendants. No CLI config is written.
 
@@ -1010,11 +1010,17 @@ literal secret, or `function() -> string|nil`); a CLI's `OPENAI_API_KEY` can cha
 and produces a warning. Codex ACP uses `chat-gpt` authentication. No key is silently
 borrowed from a CLI variable. More detail: [AI keys](../README.md#everyday-keys).
 
+Claude's native `ar`/`aR` use `--resume`/`--continue`; `am` chooses a model alias
+before a new session. With a session running these actions only focus it, so a
+draft or approval stays untouched. `claude-acp` uses CodeCompanion's `claude_code`
+adapter and the separate `claude-agent-acp` executable. Choose that entry for
+automatic review rounds; Claude TUI has no injected review hooks or IDE diff commands.
+
 ### Local native plugins
 
 Set `opts.plugin_dirs` on the personal `agent-workbench.nvim` spec.
 Entries can be plugin directories or distribution roots with `codex/<plugin>` or
-`antigravity/<plugin>` packages. Each new native terminal resolves its own packages.
+`claude/<plugin>` or `antigravity/<plugin>` packages. Claude passes each plugin with `--plugin-dir` for that session only. Each new native terminal resolves its own packages.
 Antigravity stages them with `agy plugin install` and loads the temporary workspace
 with `--add-dir`. Its installer reports any skipped Claude components. Codex refreshes local snapshots through `plugin add` using
 a disposable `CODEX_HOME` sharing only the real plugin cache. Marketplace and
@@ -1022,15 +1028,13 @@ enabled overrides are invocation-local; global enablement/config stay intact.
 
 ### Three ways to ask an AI
 
-| Workflow | Transport / billing | Use |
+| Workflow | Transport / credentials | Use |
 | --- | --- | --- |
-| Native Codex | Native CLI / ChatGPT login | Full CLI TUI and prompt editor |
-| Antigravity, Kimi Code, OpenCode terminals | Embedded CLI / CLI account | Interactive sessions, file references and draft text |
-| Other ACP chats | CodeCompanion / provider account | Chat and integrated review with the chosen agent |
-| Codex ACP chat | CodeCompanion + `codex-acp` / ChatGPT login | Chat UI with CLI tools |
+| Native terminals | terminal / CLI account | Interactive sessions, file references and draft text |
+| ACP chats | CodeCompanion ACP / CLI account | Chat and integrated review with the chosen agent |
 | HTTP API chat / inline | HTTP / API credits | Chat or `<Space>ae` inline edits (declared in personal `opts.providers`) |
 
-The picker shows each distinction and availability. HTTP keys resolve from each profile's `api_key`.
+`CLI account` identifies the credential source, not a verified subscription. Codex ACP requests ChatGPT login. The picker warns when a CLI billing variable is set. `API credits` uses the HTTP profile's `api_key`.
 CodeCompanion chat adapters are fixed at creation. Local transcript history and
 resuming an agent's ACP session with `/resume` are separate things.
 
@@ -1122,8 +1126,8 @@ Checks happen in order:
 The destination is never guessed from provider order or a hidden chat. A
 conversation id includes the native session id or a process nonce plus chat id,
 so an identically numbered chat from another Nvim is not the same owner.
-Historical Claude owners remain readable; without their backend they can only
-be redirected through the same explicit same-root checks.
+Historical Claude owners remain readable. When their session is unavailable,
+redirection follows the same explicit same-root checks.
 
 ### Each agent's limits
 
@@ -1135,7 +1139,7 @@ be redirected through the same explicit same-root checks.
 | After restart | Resume, then confirm or send a prompt | Old process's chat owner is gone |
 | Before a write | Native CLI's configured policy | Chat's own tool approvals |
 
-The shipped native argv remains `--no-alt-screen --yolo`. This Git review is a
+The shipped native Codex argv remains `--no-alt-screen --yolo`. This Git review is a
 post-change workflow, not an IDE proposal accept/reject mechanism. Claude IDE
 protocol/openDiff and its approval keys belong to a later extension.
 

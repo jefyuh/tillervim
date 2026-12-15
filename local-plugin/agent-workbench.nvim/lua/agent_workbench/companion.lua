@@ -1,7 +1,7 @@
 -- CodeCompanion chats, for the facade (local-plugin/agent-workbench.nvim/lua/agent_workbench/init.lua) and the AI slot
 -- (local-plugin/agent-workbench.nvim/lua/agent_workbench/slot.lua). Two kinds, by transport and billing:
 --
---   acp   agent chat  an agent CLI over ACP, on the subscription
+--   acp   agent chat  an agent CLI over ACP, using its CLI account
 --   http  API chat    a key profile over HTTP, on API credits
 --
 -- A chat is created by backend (create: one of ai.state.backends(), from
@@ -207,7 +207,7 @@ end
 ---@return string
 function M.label(chat, entry)
   local adapter = chat.adapter or {}
-  local kind = adapter.type == "acp" and "ACP · subscription" or "API · API credits"
+  local kind = adapter.type == "acp" and "ACP · " .. config.credentials("acp") or "API · " .. config.credentials("http")
   local name = chat.title or (entry and entry.title)
   if not name and entry and entry.description and entry.description ~= "[No messages]" then name = entry.description end
   if not name and valid_buf(chat.bufnr) then

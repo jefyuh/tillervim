@@ -152,7 +152,7 @@ for _, known_pwd in ipairs({ true, false }) do
     assert(vim.uv.fs_rmdir(vim.uv.cwd()))
   ]] .. (known_pwd and "" or "vim.env.PWD = nil")
   local failed = vim.system({
-    vim.v.progpath, "--headless", "-u", config, "-i", "NONE", "-n",
+    vim.v.progpath, "--headless", "-u", known_pwd and config or t.root .. "/starter/init.lua", "-i", "NONE", "-n",
     "--cmd", before_init, file, "-c", "cquit 0",
   }, { cwd = lost, env = { PWD = lost }, text = true }):wait(20000)
   t.eq(failed.code, 1, "an unavailable startup cwd exits with status 1")

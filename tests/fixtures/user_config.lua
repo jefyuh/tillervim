@@ -37,6 +37,7 @@ local ok, err = xpcall(function()
     '    return keys',
     '  end },',
     '  { "agent-workbench.nvim", opts = function(_, opts)',
+    '    vim.g.workbench_opts_calls = (vim.g.workbench_opts_calls or 0) + 1',
     '    assert(vim.g.tillervim_options_loaded, "user options must precede Agent setup")',
     '    opts.panel.width = 73',
     '  end, keys = function(_, keys)',
@@ -62,6 +63,7 @@ local ok, err = xpcall(function()
     return api.nvim_buf_call(buf, function() return vim.fn.maparg(key, mode or 'n', false, true) end)
   end
   check(package.loaded['which-key'] == nil, 'which-key is absent')
+  check(vim.g.workbench_opts_calls == 1, 'Agent options run once, after editor defaults')
   check(vim.fn.maparg('ss', 'n') ~= '', 'editor actions exist without which-key')
   check(vim.fn.maparg(',x', 'n') ~= '' and vim.fn.maparg('sd', 'n') ~= '',
     'omitted core/action choices retain their plugin defaults')

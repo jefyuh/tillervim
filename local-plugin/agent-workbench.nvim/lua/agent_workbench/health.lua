@@ -230,7 +230,7 @@ function M.check()
   -- wrapper. A non-executable one is not fatal -- ctrl+g falls back to starting
   -- a nested nvim inside the :terminal -- but that failure is silent, so it is
   -- worth surfacing here rather than leaving it to be discovered mid-prompt.
-  if ai.agents.codex then
+  if ai.agents.codex or ai.agents.claude then
     local wrapper = require("agent_workbench.backend.launch").wrapper()
     if vim.fn.executable(wrapper) == 1 then
       health.ok("agent-editor wrapper executable — ctrl+g edits the TUI prompt in this Nvim")
@@ -274,10 +274,10 @@ function M.check()
   for _, provider in ipairs(ai.providers) do
     local cli_key = provider.cli_api_key
     if cli_key and is_set(cli_key) then
-      health.warn(("%s is set — %s started from this Nvim can bill the API instead of the subscription")
+      health.warn(("%s is set — %s started from this Nvim may bill the API")
         :format(cli_key, provider.label), { "Unset it unless API billing is intended; configure HTTP keys in agent-workbench.nvim" })
     elseif cli_key then
-      health.ok(("%s not set — %s uses its subscription login"):format(cli_key, provider.label))
+      health.ok(("%s not set — %s uses its CLI account"):format(cli_key, provider.label))
     end
   end
 

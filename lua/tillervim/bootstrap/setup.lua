@@ -1,11 +1,6 @@
 -- Host bootstrap, run before lazy.nvim imports plugin specs.
 -- Editor options, mappings and behaviors are applied later by editor-core.nvim.
 
--- Cache the Lua modules loaded from here on, before lazy.nvim enables it too.
-vim.loader.enable()
-
-dofile(require("tillervim").root() .. "/starter/bootstrap.lua")
-
 local cwd = require("tillervim.util.cwd")
 
 -- Capture an absolute argument before plugins can change the buffer or cwd.

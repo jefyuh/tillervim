@@ -16,13 +16,13 @@ TillerVim 把编辑、原生 Agent、聊天与 Git Review 放进同一个 Neovim
 - **编辑能力**：Oil、Snacks、Treesitter、LSP、补全、格式化、调试和分语言运行器。
 - **可选本地灰字**：Minuet 与内置 llama-service。只有附着 UI 且打开合适文件时才启动模型，headless 不加载模型。
 
-原生终端支持 Codex、Antigravity、Kimi Code 和 OpenCode。每种终端和 ACP 聊天都能独立选择。主题、Snacks 文件树、语言包、依赖与授权流程见[初始化与个人配置](docs/SETUP_CN.md)。
+原生终端支持 Codex、Claude Code、Antigravity、Kimi Code 和 OpenCode。每种终端和 ACP 聊天都能独立选择。主题、Snacks 文件树、语言包、依赖与授权流程见[初始化与个人配置](docs/SETUP_CN.md)。
 
 ## 依赖
 
 准备 Neovim **0.12.5+**、Git 和 ripgrep。同步 Treesitter 解析器需要 C 编译器和 tree-sitter CLI **0.26.1+**。Nerd Font 用于显示图标。选择语言模块后，再按项目准备 SDK。
 
-只准备所选 AI 入口对应的 CLI 和账号。Codex 原生终端使用 `codex`，其 tmux 渲染可选；Codex ACP 单独使用 `codex-acp`。可选 HTTP API 入口在个人配置的 `agent-workbench.nvim` `opts.providers` 中显式声明。其他入口的命令与授权方式见[初始化手册](docs/SETUP_CN.md)。
+终端、ACP 和 HTTP 入口统一在 `lua/plugins/agent.lua` 的 `opts.providers` 中配置。Codex 使用 `codex` 和 `codex-acp`，Claude Code 使用 `claude` 和 `claude-agent-acp`。旧配置迁移、其他入口的命令与授权方式见[初始化手册](docs/SETUP_CN.md)。
 
 ## 安装
 
@@ -33,42 +33,25 @@ tillervim_source="$(mktemp -d)"
 git clone --depth 1 https://github.com/jefyuh/tillervim.git "$tillervim_source"
 mkdir -p ~/.config/nvim
 cp -R "$tillervim_source/starter/." ~/.config/nvim/
-~/.config/nvim/bin/tillervim setup
-~/.config/nvim/bin/tillervim sync
 nvim
 ```
 
-首次启动由 lazy.nvim 安装发行版和依赖。个人配置与 `lazy-lock.json` 提交到你自己的仓库；
+只需 `init.lua` 即可启动。需要自定义时，可以在第一次启动前运行 `"$tillervim_source/bin/tillervim" setup`，或按需添加 Lua 覆盖。进入 Neovim 后用 `:TillerSync` 安装缺失的依赖，用 `:checkhealth tillervim` 诊断。
+
+首次启动时，入口文件将 TillerVim 克隆到 lazy.nvim 管理的目录，再由 TillerVim 安装 lazy.nvim 并加载依赖。个人配置与 `lazy-lock.json` 提交到你自己的仓库；
 通过 `:Lazy` 查看和更新依赖。更新发行版不会改写个人文件。
 
-加载顺序是发行版在前、个人 spec 在后：
-
-```lua
-require("lazy").setup({
-  spec = {
-    { "jefyuh/tillervim", import = "tillervim.plugins" },
-    { import = "plugins" },
-  },
-  defaults = { lazy = true, version = false },
-  rocks = { enabled = false },
-})
-```
-
-完整引导代码见 [starter/](starter/)。Leader 在 `init.lua` 中提前设置，默认是空格；
-localleader 默认为逗号。
+[入口文件](starter/init.lua) 将 Leader 和 localleader 分别设为空格和逗号。
+[共享引导模块](lua/tillervim/bootstrap/init.lua) 配置 lazy.nvim，先加载发行版，再导入 `lua/plugins/` 中的个人配置。
+迁移时，先用原配置更新 TillerVim，再将个人 Leader 设置合并到新入口文件。检查并迁移自定义设置后即可移除 `lua/config/lazy.lua`。
 
 ## 个人配置
 
 ```text
 ~/.config/nvim/
-├── init.lua
-├── bootstrap.lua      # 启动检查
-├── bin/tillervim      # setup、sync、doctor
-├── configure.lua      # 在加载插件前运行引导和诊断
-├── profile.lua        # starter 的预设清单与校验
-├── tillervim.json     # setup 保存的个人选择
+├── init.lua           # 入口、Leader 和启动目录检查
 ├── lua/config/
-│   ├── lazy.lua       # 插件管理和 import
+│   ├── languages.lua  # 可选语言列表，缺省加载所有语言模块
 │   ├── options.lua    # 默认编辑器设置之后应用 vim.opt / vim.g
 │   ├── keymaps.lua    # 默认映射之后应用 vim.keymap.set/del
 │   └── autocmds.lua   # 个人自动命令
@@ -76,7 +59,7 @@ localleader 默认为逗号。
 └── lazy-lock.json     # 实际使用的发行版及插件版本
 ```
 
-这些个人文件可选，每个只加载一次。Options 在 editor-core 默认值之后、其余启动插件之前加载；
+个人覆盖按需创建。Options 在 editor-core 默认值之后、其余启动插件之前加载；
 autocmds 和 keymaps 在 `User LazyDone` 加载。Starter 记录自身源码目录，所以用
 `nvim -u /path/init.lua` 启动时，配置文件导航也会指向实际的个人配置。
 
@@ -124,7 +107,14 @@ Oil、Snacks 和 Aerial 使用各自原生的映射选项；which-key 负责展�
 return {
   "agent-workbench.nvim",
   optional = true, -- Override the bundled package once its distribution is installed.
-  opts = { terminal = { provider = "native" }, panel = { width = 100 } },
+  opts = function(_, opts)
+    opts.panel = { width = 100, position = "left" }
+    opts.providers = {
+      { name = "codex", tui = true, acp = true },
+      { name = "claude", tui = true },
+      { name = "openai", api = { api_key = "$NVIM_OPENAI_KEY" } },
+    }
+  end,
 }
 ```
 

@@ -8,9 +8,7 @@ local specs = {
   { import = "tillervim.plugins.ui" },
   { import = "tillervim.plugins.git" },
 }
-local languages = vim.deepcopy(require("tillervim.profile").selected.languages)
-table.sort(languages)
-for _, lang in ipairs(languages) do
+for _, lang in ipairs(require("tillervim.languages")) do
   specs[#specs + 1] = { import = "tillervim.plugins.lang." .. lang }
 end
 return specs

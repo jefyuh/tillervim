@@ -78,7 +78,7 @@ t.eq(vim.fn.exepath("codex"), bin .. "/codex", "Codex resolves to the offline st
 local asked, answers = {}, {}
 vim.ui.select = function(items, opts, on_choice)
   local shown = vim.tbl_map(function(item) return opts.format_item and opts.format_item(item) or tostring(item) end, items)
-  asked[#asked + 1] = { prompt = opts.prompt, items = items, shown = shown }
+  asked[#asked + 1] = { prompt = opts.prompt, items = items, shown = shown, format = opts.format_item }
   if vim.fn.mode():match("^[vV\22]") then vim.cmd("normal! \27") end
   local answer = table.remove(answers, 1)
   on_choice(answer and answer(items, shown) or nil)
@@ -199,8 +199,8 @@ t.eq(ids(config.backends()), { "codex", "acp:codex", "api:anthropic", "api:opena
 config._set_providers(PROVIDERS)
 local by_id = {}
 for _, b in ipairs(config.backends()) do by_id[b.id] = b end
-t.eq(by_id.codex.label, "Codex · terminal · subscription", "a terminal says what it is and who bills it")
-t.eq(by_id["acp:codex"].label, "Codex · CodeCompanion ACP · subscription", "an agent chat too")
+t.eq(by_id.codex.label, "Codex · terminal · CLI account", "a terminal identifies CLI credentials without guessing the plan")
+t.eq(by_id["acp:codex"].label, "Codex · CodeCompanion ACP · CLI account", "an agent chat too")
 t.eq(by_id["api:openai"].label, "OpenAI · CodeCompanion API · API credits", "and an API chat")
 vim.env.SPEC_OPENAI_API_KEY = nil
 local openai_off = vim.tbl_filter(function(b) return b.id == "api:openai" end, config.backends())[1]
@@ -228,8 +228,21 @@ asked, notes = {}, {}
 ai.toggle()
 t.eq(#asked, 1, "<leader>ac with nothing open asks")
 t.eq(asked[1] and asked[1].prompt, "New AI chat", "with the new-chat picker")
-t.ok(asked[1] and asked[1].shown[1]:find(config.agents[config.agent_names()[1]].label .. " · terminal", 1, true) == 1,
+t.ok(asked[1] and asked[1].shown[1]:find("^Codex +· terminal +· CLI account"),
   "the first provider's terminal first, so <CR> starts it")
+local picker = asked[1]
+local columns = {}
+for index, entry in ipairs(picker.items) do
+  local chunks = picker.format(entry, true)
+  local row = table.concat(vim.tbl_map(function(chunk) return chunk[1] end, chunks))
+  t.eq(row, picker.shown[index], "highlighted and plain picker rows agree for " .. entry.id)
+  local widths = { vim.fn.strdisplaywidth(chunks[1][1]), vim.fn.strdisplaywidth(chunks[3][1]) }
+  if index == 1 then columns = widths end
+  t.eq(widths, columns, "picker columns align for " .. entry.id)
+  t.eq(chunks[5][2], entry.kind == "http" and "DiagnosticWarn" or "Comment", "only HTTP credits stand out")
+end
+local warned = vim.tbl_extend("force", picker.items[1], { warn = "CLI key is set" })
+t.ok(picker.format(warned):find("⚠ CLI key is set", 1, true), "the aligned picker preserves API billing warnings")
 t.eq(#wins(), 1, "cancelled, nothing opens")
 
 -- CodeCompanion, with nothing sent anywhere.
@@ -390,18 +403,19 @@ t.eq(codex_buf and vim.b[codex_buf].agent_workbench.cwd, root, "from the editor 
 t.ok(codex.visible() and not anthropic.ui:is_visible(), "the chat makes way for it")
 t.ok(api.nvim_buf_is_valid(anthropic.bufnr), "hidden, not closed")
 t.eq(#wins(), 2, "one AI window")
-t.ok(noted("New chat: Codex · terminal · subscription") ~= nil, "a native session it starts is announced, billing too")
+t.ok(noted("New chat: Codex · terminal · CLI account") ~= nil, "a native session it starts is announced, credentials too")
 
 -- The new-chat picker offers a running session as it is, saying where.
 local function offered_as(prefix)
   for _, line in ipairs(asked[#asked] and asked[#asked].shown or {}) do
-    if line:find(prefix, 1, true) == 1 then return line end
+    local compact = line:gsub(" +", " ")
+    if compact:find(prefix, 1, true) == 1 then return compact end
   end
   return ""
 end
 editor()
 ai.new_chat()
-t.ok(offered_as("Codex · terminal"):find("Codex · terminal · subscription · ● here", 1, true) == 1,
+t.ok(offered_as("Codex · terminal"):find("Codex · terminal · CLI account · ● here", 1, true) == 1,
   "a running agent shown here is marked so (" .. offered_as("Codex · terminal") .. ")")
 t.ok(not offered_as("Claude Code · terminal"):find("●", 1, true) and not offered_as("Claude Code · terminal"):find("running", 1, true),
   "one not running is not")
@@ -415,7 +429,7 @@ t.ok(alive(codex_buf), "which keeps running")
 t.eq(#wins(), 2, "still one AI window")
 editor()
 ai.new_chat()
-t.ok(offered_as("Codex · terminal"):find("Codex · terminal · subscription · running", 1, true) == 1,
+t.ok(offered_as("Codex · terminal"):find("Codex · terminal · CLI account · running", 1, true) == 1,
   "a hidden one is marked running (" .. offered_as("Codex · terminal") .. ")")
 
 -- Native focus and toggle preserve the one running process.
@@ -802,7 +816,7 @@ local info = notes[#notes] and notes[#notes].msg or ""
 local function info_says(line, what)
   t.ok(info:find(line, 1, true) ~= nil, ":AI info: " .. what .. " (" .. line .. ")")
 end
-info_says("Codex · terminal · subscription · ● here", "the chat on the right here")
+info_says("Codex · terminal · CLI account · ● here", "the chat on the right here")
 info_says(("Anthropic · API · API credits · #%d · tab 1"):format(anthropic.bufnr), "a chat shown in another tabpage")
 info_says(("OpenAI · API · API credits · #%d · tab 2"):format(openai.bufnr), "and in a third")
 t.ok(not info:find("Claude Code · terminal", 1, true), ":AI info offers no unimplemented Claude terminal")
@@ -1099,7 +1113,7 @@ local codex_again = codex.buf()
 t.eq(codex_again and vim.b[codex_again].agent_workbench.cwd, root,
   "<leader>am starts a stopped Codex from the editor window, not the scratch one: the file's root")
 t.ok(vim.wait(2000, function() return sent(codex_again, "/model\r") end, 20), "and submits /model into its box")
-t.ok(noted("Started Codex · terminal · subscription to pick a model") ~= nil, "a session it starts is announced, billing too")
+t.ok(noted("Started Codex · terminal · CLI account to pick a model") ~= nil, "a session it starts is announced, credentials too")
 if codex_again then codex_buf = codex_again end
 api.nvim_win_close(scratch_win, true)
 

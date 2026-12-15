@@ -1,11 +1,11 @@
 return {
   "olimorris/codecompanion.nvim",
   enabled = function()
-    if require("tillervim.profile").companion then return true end
-    local p = require("lazy.core.config").plugins["agent-workbench.nvim"]
-    local ok, opts = pcall(function() return p and require("lazy.core.plugin").values(p, "opts", false) end)
-    return ok and type(opts) == "table"
-      and vim.iter(opts.providers or {}):any(function(entry) return entry.acp ~= nil or entry.api ~= nil end)
+    local workbench = require("lazy.core.config").spec.plugins["agent-workbench.nvim"]
+    if not workbench then return false end
+    local opts = workbench.opts
+    if type(opts) ~= "table" then return true end
+    return require("tillervim.util.agent").companion(opts)
   end,
   cmd = {
     "CodeCompanion",
@@ -215,7 +215,7 @@ return {
           start_in_insert_mode = false,
           window = {
             layout = "vertical",
-            position = "right",
+            position = ai.panel.position,
             full_height = true,
             width = ai.panel.width,
           },

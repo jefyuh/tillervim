@@ -33,7 +33,7 @@ local function active() return terminals.alive(current) end
 local project_root = require("agent_workbench.context").project_root
 
 local function terminal_opts(root)
-  return { cwd = root, env = launch.editor_env(), width = ai_config.panel.width }
+  return { cwd = root, env = launch.editor_env(), width = ai_config.panel.width, position = ai_config.panel.position }
 end
 M._terminal_opts = terminal_opts
 

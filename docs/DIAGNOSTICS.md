@@ -42,9 +42,9 @@ nvim --startuptime /tmp/st.log +qa && sort -k2 -n -r /tmp/st.log | head -20
 of truth for eager/lazy state. Some core UI and language infrastructure loads at
 startup; the rest is event-, command-, key-, or filetype-triggered.
 
-Lua modules are byte-compiled and cached by `vim.loader`, switched on by the
-first line of `init.lua` (lazy.nvim alone would only do it from its own setup
-on). A cache entry is reused only while the file's size and modification time
+Lua modules are byte-compiled and cached by `vim.loader`, enabled in `init.lua`
+after the cwd check and before the first module import. A cache entry is reused
+only while the file's size and modification time
 are unchanged; `:lua vim.loader.reset()` clears it if a module ever seems to
 run old code.
 
@@ -74,7 +74,7 @@ set it manually; `;F` and `;D` instead search from the current buffer's director
 
 `:Lazy` is the source of truth: load order, load time, and any spec/load errors.
 `:Lazy log` shows recent updates. Plugin versions are pinned in `lazy-lock.json`;
-the update checker runs silently once a day (`starter/lua/config/lazy.lua`).
+the update checker runs silently once a day (`lua/tillervim/bootstrap/init.lua`).
 
 ## Health: `:checkhealth tillervim`
 
@@ -109,7 +109,7 @@ report covers:
 - Inline completion: `llama-server`, whether its model is in the Hugging Face
   cache (the server starts `--offline`, so a missing model is a failed start),
   and whether the shared server is answering
-- Whether `local-plugin/agent-workbench.nvim/scripts/agent-editor` is executable. The native Codex TUI binds `ctrl+g` to
+- Whether `local-plugin/agent-workbench.nvim/scripts/agent-editor` is executable. The native Codex and Claude TUIs bind `ctrl+g` to
   "edit this prompt in `$EDITOR`", and that wrapper is what makes the prompt open
   in this Nvim rather than in a second one nested inside the `:terminal`. It
   degrades to the nested editor silently, so the check is a warning, not an
@@ -341,16 +341,20 @@ reads two values: the library's version and the watcher release CodeDiff wants.
   and history panels scroll on their own. Restart Nvim after updating.
 ## AI and CodeCompanion
 
-Native terminals support Codex, Antigravity, Kimi Code and OpenCode. Run the starter’s `bin/tillervim doctor` to check the selected executables and credentials. See [setup and transport capabilities](SETUP.md). Claude's CLI plugin, IDE proposal/diff
-commands and Oil-specific actions are removed. Historical Claude transcripts and
-baseline labels remain readable. Do not reinstall claudecode.nvim to satisfy an
-old fixture or document; Claude protocol support is a later extension.
+Native terminals support Codex, Claude Code, Antigravity, Kimi Code and OpenCode.
+Use `:checkhealth tillervim` for the active configuration or run `./bin/tillervim doctor` from the distribution checkout for a pre-plugin inventory.
+See [setup and transport capabilities](SETUP.md). Claude uses the shared terminal
+registry; `claudecode.nvim`, an IDE listener, and IDE proposal/diff commands are not
+needed. Enable `claude` for its TUI and `claude-acp` for CodeCompanion. The latter
+requires `claude-agent-acp` on PATH. Run `claude auth login` when the CLI has no
+login; an existing CLI/API-provider configuration is inherited. No real agent or
+model request is made by health checks.
 
-- **Inspect configuration.** Personal transport choices live in `tillervim.json`. Advanced settings live in personal lazy.nvim specs for `agent-workbench.nvim` and `git-review.nvim`. Effective copied
+- **Inspect configuration.** Check `opts.providers` in `lua/plugins/agent.lua` and compare with `:AI info`. The old JSON `ai` field is ignored; see [migration](SETUP.md#terminal-and-chat-providers). Effective copied
   plugin options are `require("agent_workbench").options()`. `:AI info` /
-  `:AIInfo` show provider order, transport/billing, availability, open chats,
+  `:AIInfo` show provider order, transport, credential source, availability, open chats,
   HTTP profile and CLI billing keys. `:checkhealth tillervim` aggregates owner checks.
-- **No backend is offered.** Check the executable for the chosen transport. Only Codex ACP needs `codex-acp`. Antigravity, Kimi and OpenCode use their CLI for both transports. HTTP profiles are declared explicitly in personal `agent-workbench.nvim` `opts.providers`. Omitted provider parts are not
+- **No backend is offered.** Check the executable for the chosen transport. Codex ACP needs `codex-acp`; Claude ACP needs `claude-agent-acp`. Antigravity, Kimi and OpenCode use their CLI for both transports. HTTP profiles are declared explicitly in personal `agent-workbench.nvim` `opts.providers`. Omitted provider parts are not
   offered. The ordered picker groups native/ACP/HTTP and hides unavailable
   entries. With no configured HTTP API, inline/cmd prompts refuse with a notice.
 - **Selected terminal cannot open.** `terminal.provider` is native, Snacks, or a
@@ -380,7 +384,7 @@ old fixture or document; Claude protocol support is a later extension.
   into an existing draft/approval. Exit it before resuming another. am can submit
   /model only into a fresh session. Cold launches always use the editor file's
   root, even if an old exited terminal remains on screen.
-- **HTTP billing/profile.** HTTP profiles resolve their configured `api_key` (`"$VAR"`,
+- **CLI account vs API credits.** Terminal and ACP labels identify the CLI as the credential source. They do not verify a subscription or the active billing plan. HTTP profiles resolve their configured `api_key` (`"$VAR"`,
   literal string or `function`), never CLI billing variables. `OPENAI_API_KEY`
   belongs to the CLI and may override subscription billing; health/pickers warn.
   Codex ACP uses chat-gpt auth. `opts.key_profile` sets the startup profile; `auto`
@@ -395,11 +399,14 @@ old fixture or document; Claude protocol support is a later extension.
 - **History/resume.** codecompanion-history stores local conversation text;
   resuming a stateful ACP session with /resume is separate. CodeCompanion's own
   code review is disabled so it cannot create a second baseline system.
-- **Rendering/scrolling/cleanup.** Codex and Antigravity compose TUI synchronized
+- **Rendering/scrolling/cleanup.** Codex and Antigravity run directly by default.
+  With `opts.native.codex.wrap_tmux = true` or `opts.native.antigravity.wrap_tmux = true`
+  and tmux installed, they compose TUI synchronized
   updates (`?2026h`...`?2026l`) offscreen in dedicated per-agent `tmux` servers so
   Neovim's `libvterm` never renders half-flushed 1024-byte PTY chunks;
   `opts.native.codex.wrap_tmux = false` or `opts.native.antigravity.wrap_tmux = false`
-  gives a direct comparison. Antigravity also defaults to session-only
+  gives a direct comparison. Missing tmux also uses the direct PTY; Claude needs
+  no tmux. Antigravity also defaults to session-only
   `--settings '{"altScreenMode":"always","pickerGrouping":"grouped"}'` (leaving `tmux` root `WheelUpPane`
   unbound) so its TUI renders on the alternate screen without inline scrollback
   cursor jumps and handles mouse wheel scrolling within its own viewport; Normal-mode downward
@@ -428,7 +435,7 @@ in [agent-workbench.nvim](../local-plugin/agent-workbench.nvim/README.md).
 minuet (`lua/tillervim/plugins/ai/minuet.lua`) draws the grey suggestions; they come from
 a local `llama-server` that `llama_service` starts on the first Insert in a
 buffer that can show them, and that every Nvim shares. None of it depends on
-the providers in `lua/tillervim/config/ai.lua` or on the chat on the right.
+the providers in `lua/plugins/agent.lua` or on the chat on the right.
 
 - **No suggestions anywhere.** `:checkhealth tillervim` → *inline completion*
   names the missing piece: `llama-server` itself (`brew install llama.cpp`) or
@@ -479,7 +486,7 @@ The viewer reads the CLI's own JSONL records, not the terminal:
 
 | Provider | Location |
 |----------|----------|
-| Claude (historical records only) | `~/.claude/projects/<cwd-slug>/*.jsonl`, slug = cwd with `/` and `.` both replaced by `-` |
+| Claude Code | `~/.claude/projects/<cwd-slug>/*.jsonl`, slug = cwd with `/` and `.` both replaced by `-` |
 | Codex | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, matched on `session_meta.payload.cwd` |
 
 Both formats are undocumented implementation details of tools that ship often,

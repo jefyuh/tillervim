@@ -38,8 +38,9 @@ elseif selected == "custom" then
     end
   end
 end
+local panel_position = vim.env.AGENT_TEST_POSITION or "right"
 local input = {
-  panel = { width = 42 }, terminal = { provider = provider },
+  panel = { width = 42, position = panel_position }, terminal = { provider = provider },
   native = { codex = { command = assert(vim.env.AGENT_TEST_PYTHON),
     args = { root .. "/tests/fake_agent.py", "argument with spaces", "日本語" }, wrap_tmux = false } },
 }
@@ -53,11 +54,12 @@ check(vim.fn.maparg("<leader>an", "n") == "", "library defaults install no host 
 check(not pcall(agent.setup, input), "setup has one lifecycle")
 local opts = agent.options()
 opts.panel.width = 1
-check(agent.options().panel.width == 42, "effective options are isolated")
+opts.panel.position = "invalid"
+check(agent.options().panel.width == 42 and agent.options().panel.position == panel_position, "effective options are isolated")
 local resolved = require("agent_workbench.state")
 check(#resolved.providers == 1 and resolved.providers[1].name == "codex", "default native provider is Codex only")
-check(not pcall(resolved.build, { { name = "claude", label = "Claude", tui = { kind = "claude" } } }),
-  "unimplemented Claude cannot be enabled by a declaration")
+check(resolved.build({ { name = "claude", label = "Claude Code", tui = { kind = "claude" } } }).agents.claude ~= nil,
+  "Claude can be enabled through the public provider declaration")
 vim.cmd.cd(vim.fn.fnameescape(tmp))
 local file = tmp .. "/file 日本語.txt"
 vim.fn.writefile({ "source" }, file)
@@ -80,8 +82,19 @@ if selected == "custom" then
   check(not api.nvim_buf_is_valid(partial.buf) and vim.fn.jobwait({ partial.channel }, 0)[1] ~= -1,
     "a partial open releases its reported PTY and buffer")
 end
+local editor_win = api.nvim_get_current_win()
 local session, err = agent.open("codex")
 assert(session, vim.inspect(err))
+local function check_panel_side(win, label)
+  local panel_col = vim.fn.win_screenpos(win)[2]
+  local editor_col = vim.fn.win_screenpos(editor_win)[2]
+  if panel_position == "left" then
+    check(panel_col < editor_col, label .. " opens to the left of the editor")
+  else
+    check(panel_col > editor_col, label .. " opens to the right of the editor")
+  end
+end
+check_panel_side(session.win, "initial panel")
 local function text() return table.concat(api.nvim_buf_get_lines(session.buf, 0, -1, false), "") end
 check(vim.wait(3000, function() return text():find("READY:", 1, true) end, 10), "actual PTY reaches ready")
 check(text():find("argument with spaces", 1, true) and text():find("日本語", 1, true), "argv preserves spaces/CJK")
@@ -96,7 +109,10 @@ check(again.buf == session.buf and again.generation == session.generation, "repe
 local transport = require("agent_workbench.terminal_provider")
 -- Observe exact byte delivery through the provider contract, without Enter.
 local registry_session
-if selected == "custom" then registry_session = requests[1] end
+if selected == "custom" then
+  registry_session = requests[1]
+  check(registry_session.position == panel_position, "provider request receives configured panel position")
+end
 local channel = vim.bo[session.buf].channel
 check(agent.send_context("codex", { text = "draft 日本語" }), "context uses the public send operation")
 vim.wait(60, function() return false end)
@@ -136,6 +152,7 @@ end
 check(agent.hide("codex") and agent.session("codex").alive, "hide preserves the process")
 agent.show("codex")
 check(agent.session("codex").buf == session.buf, "show preserves buffer")
+check_panel_side(agent.session("codex").win, "re-shown panel")
 local owner_tab = api.nvim_get_current_tabpage()
 vim.cmd.tabnew()
 local other_tab = api.nvim_get_current_tabpage()

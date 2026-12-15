@@ -4,18 +4,21 @@ local config = tmp .. "/personal config"
 vim.fn.mkdir(config, "p")
 tmp = assert(vim.uv.fs_realpath(tmp))
 config = tmp .. "/personal config"
-local copied = vim.system({ "cp", "-R", t.root .. "/starter/.", config }, { text = true }):wait()
-assert(copied.code == 0, copied.stderr)
-
--- Exercise the actual installation template with this checkout as its local
--- dependency. Shared installed dependencies keep this consumer fully offline.
-local lazy_file = config .. "/lua/config/lazy.lua"
-local source = table.concat(vim.fn.readfile(lazy_file), "\n")
-source = source:gsub('{ "jefyuh/tillervim", import = "tillervim.plugins" }',
-  '{ "jefyuh/tillervim", dir = ' .. vim.inspect(t.root) .. ', import = "tillervim.plugins" }')
-source = source:gsub('install = { colorscheme', 'install = { missing = false, colorscheme')
-source = source:gsub('checker = { enabled = true', 'checker = { enabled = false')
-vim.fn.writefile(vim.split(source, "\n", { plain = true }), lazy_file)
+t.install_starter(config)
+local minimal = vim.system({ vim.v.progpath, "--headless", "-u", config .. "/init.lua", "-i", "NONE", "-n", "-c", [[lua
+  assert(vim.v.errmsg == "", vim.v.errmsg)
+  assert(vim.fn.exists(":TillerSync") == 2 and not package.loaded["tillervim.sync"])
+  local synced = false
+  package.loaded["tillervim.sync"] = { run = function() synced = true end }
+  vim.cmd.TillerSync()
+  assert(synced)
+  assert(#require("tillervim.languages") == 12 and #require("agent_workbench").backends() == 2)
+  assert(#require("lazy.core.config").spec.notifs == 0)
+  vim.cmd("cquit 0")
+]], "-c", "cquit 1" }, { cwd = tmp, env = { XDG_CONFIG_HOME = tmp .. "/unrelated" }, text = true }):wait(20000)
+t.eq(minimal.code, 0, "single-file starter loads defaults and exposes lazy sync: " .. minimal.stderr)
+vim.fn.mkdir(config .. "/lua/config", "p")
+vim.fn.mkdir(config .. "/lua/plugins", "p")
 vim.fn.writefile({ 'vim.opt.tabstop = 3' }, config .. "/lua/config/options.lua")
 vim.fn.writefile({
   'vim.keymap.del("n", "<leader>qq")',
@@ -24,6 +27,7 @@ vim.fn.writefile({
 local probe = tmp .. "/probe.lua"
 vim.fn.writefile({
   'assert(vim.v.errmsg == "", vim.v.errmsg)',
+  'assert(#require("lazy.core.config").spec.notifs == 0, "empty plugin directory should be optional")',
   'local expected = ' .. vim.inspect(config),
   'assert(vim.fn.stdpath("config") ~= expected)',
   'assert(require("tillervim.util.cwd").config_root() == expected, "config root: " .. require("tillervim.util.cwd").config_root() .. " expected: " .. expected)',

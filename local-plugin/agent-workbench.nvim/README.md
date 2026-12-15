@@ -1,9 +1,10 @@
 # agent-workbench.nvim
 
-A native Codex, Antigravity, Kimi Code and OpenCode CLI workbench for Neovim 0.12.5+. It owns the terminal
-session, context delivery, prompt editor and per-tab chat routing. Claude is a
-future extension; declaring `tui.kind = "claude"` is rejected in this release.
-Historical Claude transcripts remain readable for existing review baselines.
+A native Codex, Claude Code, Antigravity, Kimi Code and OpenCode CLI workbench for Neovim 0.12.5+.
+It owns terminal sessions, context delivery, prompt editing and per-tab chat routing.
+Claude uses `tui = { kind = "claude" }` and the shared embedded terminal provider.
+Its optional CodeCompanion entry is `acp = { adapter = "claude_code", command = "claude-agent-acp" }`.
+No tmux, claudecode.nvim plugin or IDE server is required for Claude.
 
 ```lua
 -- A normal lazy.nvim local spec. Requiring the module itself is inert.
@@ -29,6 +30,12 @@ External terminals without a Neovim PTY/buffer are not supported in this release
 
 The additional native kinds use independent per-kind sessions and their CLI defaults. Set `native.<kind>.command` and `native.<kind>.args` to override the launch command. Codex and Antigravity compose DEC 2026 TUI frames through dedicated `tmux` wrappers (`wrap_tmux = true`) when `tmux` is installed; Codex also owns its external editor and native review hooks. When a UI is attached, `<C-v>` in native agent panels and the prompt editor renders non-focusable `[Image #N]` thumbnail cards (via optional `Snacks.image` when present, or a compact badge fallback; `<M-p>` / Normal `<localleader>p` folds, `<M-n>` cycles, `<M-x>` / Normal `<localleader>d` dismisses). See the [transport matrix](../../docs/SETUP.md#terminal-and-chat-providers).
 
+Claude supports `--resume`, `--continue`, cold-start model selection, the bundled
+Ctrl+G prompt editor and JSONL transcripts. Context is pasted without Enter and
+waits for an input prompt on startup. Existing sessions are reused without typing
+session/model commands into their draft. Native Claude has no injected review
+hooks or IDE proposals; use its ACP entry for automatic chat review rounds.
+
 ## Options and lifecycle
 
 `setup(opts)` runs once. It copies declarations; dictionaries accept partial
@@ -40,21 +47,25 @@ reconfigure. Session state and the selected HTTP profile are separate live state
 
 | Option | Type / default | Meaning |
 | --- | --- | --- |
-| `providers` | ordered table list; one Codex native entry | Unique `name`, `label`, optional `cli_api_key`, and `tui`, `acp`, `api` parts. Supported native kinds are `codex`, `antigravity`, `kimi` and `opencode`. |
+| `providers` | ordered table list; one Codex native entry | Unique `name`, `label` (optional for built-ins), optional `cli_api_key`, and `tui`, `acp`, `api` parts. Supported native kinds are `codex`, `claude`, `antigravity`, `kimi` and `opencode`. |
 | `native.codex.command` | string; `"codex"` | Executable or absolute executable path. |
 | `native.codex.args` | string list; `{ "--no-alt-screen", "--yolo" }` | Base argv, preserved for new/resume/continue. The host's existing execution policy is retained. |
 | `native.codex.wrap_tmux` | boolean; `true` | Frame composition/scrollback wrapper when tmux is installed. |
 | `native.codex.teardown_ignore` | string; shared daemon ERE | `awk` ERE of child daemon processes spared during tmux teardown. |
+| `native.claude.command` / `native.claude.args` | `"claude"` / `{}` | Claude TUI executable and base argv, preserved for resume/continue/model selection. CLI permission defaults apply. |
 | `native.antigravity.args` | string list; `{ "--settings", '{"altScreenMode":"always","pickerGrouping":"grouped"}' }` | Session-only alternate-screen mode and workspace-grouped `/resume` in `agy`. |
 | `native.antigravity.wrap_tmux` | boolean; `true` | Offscreen DEC 2026 frame composition wrapper when `tmux` is installed (leaves mouse wheel passthrough intact in `altScreenMode`). |
 | `terminal.provider` | `"native"`, `"snacks"`, provider table; `"native"` | PTY/view owner. |
 | `panel.width` | positive integer; `90` | Native/chat panel width in columns. |
-| `plugin_dirs` | ordered string list; `{}` | Local plugins for native Codex and Antigravity terminals, staged at launch into deterministic cache workspaces. |
+| `panel.position` | `"right"`, `"left"`; `"right"` | Native/chat panel side. |
+| `plugin_dirs` | ordered string list; `{}` | Local plugins resolved at launch: Claude uses `--plugin-dir`; Codex and Antigravity stage cache workspaces. |
 | `integrations.companion` | boolean; `false` | Enable the optional CodeCompanion chat/inline integration. The host installs/configures CodeCompanion. |
 | `integrations.review` | boolean; `false` | Enable prompt hooks and review events. The host supplies git-review.nvim and CodeDiff. |
 | `key_profile` | string; `"auto"` | Startup HTTP profile (`"auto"` or a configured `api` profile name). |
 | `review` | table | Partial review policy; live `vim.g.ai_review` overrides it. See the host manual for every field. |
 | `callbacks` | optional function table | `project_root(path)`, `editor_win()`, `origin_tab(tab)`, `notify_error(error)`, `toggle_zoom(win)`; native defaults require no private host module. |
+
+`{ name = "claude", tui = true, acp = true }` selects both transports. Each native kind supports this shorthand. `copilot` and `vibe` support ACP only. Omit a part to hide it. Codex ACP uses `chat-gpt` by default. `openai` and `anthropic` infer their HTTP adapters but still require explicit `api = { api_key = ... }`.
 
 A provider's `acp = { adapter, command, auth_method? }` identifies a CLI bridge.
 `api = { adapter, api_key, name?, label?, model? }` identifies an HTTP profile;
@@ -122,7 +133,7 @@ alive(handle)             --> boolean
 stop(handle)              --> true | false, error
 ```
 
-`request` supplies `argv`, absolute `cwd`, `env`, `width`, plus callbacks:
+`request` supplies `argv`, absolute `cwd`, `env`, `width`, `position`, plus callbacks:
 `on_buffer(buf)` **before TermOpen**, `on_view(win)` for each owned view, and
 `on_exit(code)` when the PTY ends. The embedded buffer must be a Neovim terminal
 with its channel available through `vim.bo[buf].channel`. Other handle contents

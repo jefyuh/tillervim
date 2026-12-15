@@ -235,65 +235,69 @@ return {
   dependencies = {
     "echasnovski/mini.icons",
   },
-  opts = {
-    -- Window preset. "classic" spans the full width along the bottom, which
-    -- fills left-to-right but *sorts* top-to-bottom -- so a column reads a,b,
-    -- the next d,g, and scanning across a row gives a,d,q,s,u,x: alphabetical
-    -- everywhere except the direction the eye actually travels. "helix" caps
-    -- the width instead, so the list is effectively one column and reads in
-    -- order. Costs a corner of the editor while the popup is up.
-    preset = "helix",
-    -- Merged over the preset, which keeps the rest. Bottom-left, not helix's
-    -- bottom-right: the AI panels own the right edge, so there the popup sat
-    -- on the agent's input box, while the left edge is free but for the DAP
-    -- panels. A hint glanced at mid-keystroke stays in one fixed corner
-    -- rather than mid-screen, where it would cover the code being operated
-    -- on and, with `no_overlap`, jump below the cursor whenever it met it.
-    -- Up to 80 columns so descriptions are not cut, with room either side.
-    win = {
-      col = 0,
-      width = { max = 80 },
-      padding = { 0, 2 },
-    },
-    -- One column, always: which-key fits floor(width / (column + 3)) columns,
-    -- and helix's 30-column minimum let two share an 80-column popup, so a
-    -- short-rowed popup like <leader>'s split a heading from its items. A
-    -- column of at least 40 leaves room for one.
-    layout = { width = { min = 40 } },
-    -- which-key's automatic triggers refuse every bare lowercase letter except
-    -- `g` and `z` (`which-key/buf.lua`, `is_safe`): putting one on a letter
-    -- makes that letter wait out 'timeoutlen' before its builtin can run. `s`
-    -- is the window prefix here and has nothing bound to it on its own, so it
-    -- had no popup at all while `<leader>`, `;` and `g` did.
-    --
-    -- Declaring it manually skips that check -- `is_safe` is called without
-    -- `no_single` for manual triggers. The builtin this defers is `s`, which is
-    -- `cl`: delete the character under the cursor and insert. `r` replaces a
-    -- character without leaving Normal mode and `cw` changes a word, so the one
-    -- it displaces is the one already spent on this prefix. Normal mode only --
-    -- Visual `s` changes the selection and is worth keeping immediate.
-    triggers = {
-      { "<auto>", mode = "nxso" },
-      { "s", mode = "n" },
-    },
-    -- Section first, then groups (+xxx) within a section.
-    --
-    -- The order of these two matters. With groups first, an undeclared group
-    -- row jumps ahead of every section -- `<leader>m` put a bare "+Messages"
-    -- above the "config" heading, which reads as a stray entry rather than the
-    -- uncategorised tail it is. Sectioning first keeps every heading and its
-    -- rows together and leaves undeclared keys, groups included, at the end.
-    --
-    -- which-key's built-in `group` sorter returns 1 for groups → groups come
-    -- last under default a<b sort, so we invert it here.
-    sort = {
-      section_order,                                    -- declared sections
-      function(item) return item.group and 0 or 1 end, -- groups first within one
-      "alphanum",                                       -- alphanum before symbols
-      "case",                                           -- lowercase before uppercase
-      "natural",                                        -- natural order of remaining
-    },
-  },
+  opts = function()
+    local ok, options = pcall(require, "agent_workbench.options")
+    local panel_pos = ok and options.get().panel.position or "right"
+    return {
+      -- Window preset. "classic" spans the full width along the bottom, which
+      -- fills left-to-right but *sorts* top-to-bottom -- so a column reads a,b,
+      -- the next d,g, and scanning across a row gives a,d,q,s,u,x: alphabetical
+      -- everywhere except the direction the eye actually travels. "helix" caps
+      -- the width instead, so the list is effectively one column and reads in
+      -- order. Costs a corner of the editor while the popup is up.
+      preset = "helix",
+      -- Merged over the preset, which keeps the rest. Anchor opposite the AI
+      -- panels (bottom-left when AI is on the right, helix's bottom-right when
+      -- AI is on the left) so the popup never sits on the agent's input box.
+      -- A hint glanced at mid-keystroke stays in one fixed corner rather than
+      -- mid-screen, where it would cover the code being operated on and, with
+      -- `no_overlap`, jump below the cursor whenever it met it.
+      -- Up to 80 columns so descriptions are not cut, with room either side.
+      win = {
+        col = panel_pos == "left" and -1 or 0,
+        width = { max = 80 },
+        padding = { 0, 2 },
+      },
+      -- One column, always: which-key fits floor(width / (column + 3)) columns,
+      -- and helix's 30-column minimum let two share an 80-column popup, so a
+      -- short-rowed popup like <leader>'s split a heading from its items. A
+      -- column of at least 40 leaves room for one.
+      layout = { width = { min = 40 } },
+      -- which-key's automatic triggers refuse every bare lowercase letter except
+      -- `g` and `z` (`which-key/buf.lua`, `is_safe`): putting one on a letter
+      -- makes that letter wait out 'timeoutlen' before its builtin can run. `s`
+      -- is the window prefix here and has nothing bound to it on its own, so it
+      -- had no popup at all while `<leader>`, `;` and `g` did.
+      --
+      -- Declaring it manually skips that check -- `is_safe` is called without
+      -- `no_single` for manual triggers. The builtin this defers is `s`, which is
+      -- `cl`: delete the character under the cursor and insert. `r` replaces a
+      -- character without leaving Normal mode and `cw` changes a word, so the one
+      -- it displaces is the one already spent on this prefix. Normal mode only --
+      -- Visual `s` changes the selection and is worth keeping immediate.
+      triggers = {
+        { "<auto>", mode = "nxso" },
+        { "s", mode = "n" },
+      },
+      -- Section first, then groups (+xxx) within a section.
+      --
+      -- The order of these two matters. With groups first, an undeclared group
+      -- row jumps ahead of every section -- `<leader>m` put a bare "+Messages"
+      -- above the "config" heading, which reads as a stray entry rather than the
+      -- uncategorised tail it is. Sectioning first keeps every heading and its
+      -- rows together and leaves undeclared keys, groups included, at the end.
+      --
+      -- which-key's built-in `group` sorter returns 1 for groups → groups come
+      -- last under default a<b sort, so we invert it here.
+      sort = {
+        section_order,                                    -- declared sections
+        function(item) return item.group and 0 or 1 end, -- groups first within one
+        "alphanum",                                       -- alphanum before symbols
+        "case",                                           -- lowercase before uppercase
+        "natural",                                        -- natural order of remaining
+      },
+    }
+  end,
   config = function(_, opts)
     local whichkey = require("which-key")
     whichkey.setup(opts)

@@ -72,7 +72,7 @@ function M.resolve(host)
   return plugins
 end
 
----Arguments only; shell escaping belongs to the Claude terminal's string builder.
+---Arguments only; the native terminal passes the argv list without a shell.
 function M.claude_args()
   local args = {}
   for _, plugin in ipairs(M.resolve("claude")) do

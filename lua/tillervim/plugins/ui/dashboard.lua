@@ -3,7 +3,7 @@ return {
   optional = true,
   opts = function(_, opts)
     local dashboard = vim.deepcopy(require("tillervim.config.dashboard"))
-    if require("tillervim.profile").selected.explorer == "tree" then
+    if not require("lazy.core.config").plugins["oil.nvim"] then
       for _, key in ipairs(dashboard.keys) do
         if key.action == ":Oil" then key.action = function() Snacks.explorer() end end
       end

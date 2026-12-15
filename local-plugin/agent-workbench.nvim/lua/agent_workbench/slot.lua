@@ -106,7 +106,7 @@ end
 ---@param item ai.SlotItem
 ---@return string
 function M.label(item)
-  if item.kind == "native" then return config.agents[item.agent].label .. " · terminal · subscription" end
+  if item.kind == "native" then return config.agents[item.agent].label .. " · terminal · " .. config.credentials(item.kind) end
   return companion().label(item.chat, item.entry)
 end
 
@@ -499,6 +499,34 @@ local function lastused(item)
   return info and info.lastused or 0, buf or 0
 end
 
+local function new_chat_rows(entries)
+  local name_width, transport_width = 0, 0
+  for _, entry in ipairs(entries) do
+    name_width = math.max(name_width, vim.fn.strdisplaywidth(entry.display_name))
+    transport_width = math.max(transport_width, vim.fn.strdisplaywidth(entry.transport))
+  end
+  local function pad(text, width)
+    return text .. (" "):rep(width - vim.fn.strdisplaywidth(text))
+  end
+  local here = api.nvim_get_current_tabpage()
+  return function(entry, supports_chunks)
+    local chunks = {
+      { pad(entry.display_name, name_width), "Title" },
+      { " · ", "Comment" },
+      { pad(entry.transport, transport_width) },
+      { " · ", "Comment" },
+      { config.credentials(entry.kind), entry.kind == "http" and "DiagnosticWarn" or "Comment" },
+    }
+    if entry.kind == "native" and ask(backend(entry.agent).running) then
+      local current = tab_showing(M.native_item(entry.agent)) == here
+      chunks[#chunks + 1] = { current and " · ● here" or " · running", current and "DiagnosticOk" or "DiagnosticInfo" }
+    end
+    if entry.warn then chunks[#chunks + 1] = { " · ⚠ " .. entry.warn, "DiagnosticWarn" } end
+    if supports_chunks == true then return chunks end
+    return table.concat(vim.tbl_map(function(chunk) return chunk[1] end, chunks))
+  end
+end
+
 ---Ask for a backend and start a chat on it; `cb` gets the chat. A native
 ---agent's entry stands for its one session: a running one is offered as it
 ---is, and `cb` gets it without starting it -- the caller's reveal or delivery
@@ -513,20 +541,10 @@ function M.pick_new(cb, opts)
     back_to(opts.back)
     return notify("No AI backend is available here — see :checkhealth agent_workbench", WARN)
   end
-  local here = api.nvim_get_current_tabpage()
   select(entries, {
     prompt = opts.prompt or "New AI chat",
     kind = "ai_slot_new",
-    format_item = function(b)
-      local state = ""
-      if b.kind == "native" then
-        local item = M.native_item(b.agent)
-        if ask(backend(b.agent).running) then
-          state = tab_showing(item) == here and " · ● here" or " · running"
-        end
-      end
-      return b.label .. state .. (b.warn and (" · ⚠ " .. b.warn) or "")
-    end,
+    format_item = new_chat_rows(entries),
   }, function(b)
     if b.kind == "native" then
       local was = ask(backend(b.agent).running)

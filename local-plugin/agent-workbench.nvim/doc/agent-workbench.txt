@@ -3,13 +3,14 @@
                                                         *agent-workbench*
 Neovim 0.12.5+. require("agent_workbench") is inert; setup(opts) runs once.
 Native terminal is built in. Snacks is optional and explicitly selected.
-Native kinds are codex, antigravity, kimi and opencode. Each enabled kind
+Native kinds are codex, claude, antigravity, kimi and opencode. Each enabled kind
 owns one terminal session. In TillerVim, select native and ACP entries
-independently in tillervim.json. For example, kimi enables the interactive
-CLI and kimi-acp enables a CodeCompanion chat using the same executable.
+independently in lua/plugins/agent.lua under opts.providers. For example,
+{ name = "kimi", tui = true, acp = true } enables both. Omit either part
+to hide it. An empty provider list disables all entries.
 
-Codex provides the external prompt editor, native review hooks and transcript
-reader. The other TUIs manage history and model selection in their CLI.
+Codex and Claude provide the external prompt editor and transcript reader.
+Codex also provides native review hooks. Claude ACP uses claude-agent-acp. The other TUIs manage history and model selection in their CLI.
 Select an ACP chat to use integrated round review with those agents.
 
 :AI                  Switch chat

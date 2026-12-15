@@ -10,6 +10,27 @@ local t = dofile("tests/helper.lua")
 local config = require("agent_workbench.state")
 local ai_term = require("agent_workbench.terminal")
 
+-- tmux is an optional renderer. Disabled wrappers and a missing executable
+-- must both preserve the direct argv, even when the other condition allows it.
+do
+  local options = require("agent_workbench.options")
+  local codex = require("agent_workbench.backend.codex")
+  local cli = require("agent_workbench.backend.cli")
+  local argv = { "offline-agent", "path with spaces", "日本語" }
+  local restore = options._patch({ native = { codex = { wrap_tmux = false }, antigravity = { wrap_tmux = false } } })
+  t.eq(codex._terminal_command(argv), argv, "disabled Codex wrapper preserves direct argv")
+  t.eq(cli._terminal_command("antigravity", argv), argv, "disabled Antigravity wrapper preserves direct argv")
+  restore()
+  restore = options._patch({ native = { codex = { wrap_tmux = true }, antigravity = { wrap_tmux = true } } })
+  local executable = vim.fn.executable
+  vim.fn.executable = function(name) return name == "tmux" and 0 or executable(name) end
+  t.eq(codex._terminal_command(argv), argv, "Codex runs directly when tmux is missing")
+  t.eq(cli._terminal_command("antigravity", argv), argv, "Antigravity runs directly when tmux is missing")
+  vim.fn.executable = executable
+  t.eq(cli._terminal_command("claude", argv), argv, "Claude runs directly regardless of tmux availability")
+  restore()
+end
+
 -- A stand-in for the real CLI: identity is decided by the command's basename,
 -- so a script named after the provider is indistinguishable from the agent as
 -- far as ai.state.is_native_command is concerned -- and it will not try to
@@ -127,6 +148,7 @@ end
 
 -- The native Codex wrapper preserves modified Enter through tmux's CSI u
 -- forwarding, independently of the host's editable provider declarations.
+local restore_codex_wrap = require("agent_workbench.options")._patch({ native = { codex = { wrap_tmux = true } } })
 if vim.fn.executable("tmux") == 1 then
   local joined = table.concat(require("agent_workbench.backend.codex")._terminal_command({ "codex" }), " ")
   t.ok(joined:find("extended-keys always", 1, true), "Codex preserves modified Enter")
@@ -177,6 +199,7 @@ if vim.fn.executable("tmux") == 1 then
     and cmd[#cmd]:find("kill-server", 1, true) ~= nil,
     "and that hook runs agent-teardown, falling back to kill-server")
 end
+restore_codex_wrap()
 -- The script itself, against a throwaway server shaped like a real pane: the
 -- real launcher (agent-run) -> an agent stand-in -> the agent's children, two
 -- of them in process groups of their own. One child is the leak shape (UC-1);
@@ -229,10 +252,8 @@ do
   local defaults = require("agent_workbench").options().native.antigravity
   t.eq(defaults.args, { "--settings", '{"altScreenMode":"always","pickerGrouping":"grouped"}' },
     "Antigravity defaults to session-only altScreenMode and workspace-grouped /resume")
-  t.eq(defaults.wrap_tmux, true,
-    "Antigravity defaults to wrap_tmux so DEC 2026 frames compose offscreen without libvterm PTY-chunk tearing")
-
   if vim.fn.executable("tmux") == 1 then
+    local restore_wrap = require("agent_workbench.options")._patch({ native = { antigravity = { wrap_tmux = true } } })
     local cli = require("agent_workbench.backend.cli")
     local agy_cmd = cli._terminal_command("antigravity", { "agy", "--settings", '{"altScreenMode":"always"}' })
     local agy_joined = table.concat(agy_cmd, " ")
@@ -258,6 +279,7 @@ do
     restore()
     t.eq(unwrapped, { "agy", "--settings", '{"altScreenMode":"always"}' },
       "native.antigravity.wrap_tmux = false bypasses the tmux wrapper")
+    restore_wrap()
   end
 
   local prev = config.agents.antigravity
@@ -360,7 +382,7 @@ do
     local raw_lines = vim.fn.readfile(stdin_out, "b")
     t.eq(vim.uv.fs_realpath(raw_lines[1]) or raw_lines[1], real_a, "Antigravity starts in the edited file's project root")
     local started_notes = vim.tbl_filter(function(n)
-      return n.msg:find("Started Antigravity · terminal · subscription to resume a session", 1, true) ~= nil
+      return n.msg:find("Started Antigravity · terminal · CLI account to resume a session", 1, true) ~= nil
     end, notes)
     t.eq(#started_notes, 1, "cold <leader>ar announces Antigravity startup once")
 
@@ -398,8 +420,8 @@ do
   end
 end
 
-t.eq(require("lazy.core.config").plugins["claudecode.nvim"], nil, "no Claude integration is installed by this config")
-t.eq(vim.fn.exists(":ClaudeCode"), 0, "no Claude launch command remains")
+t.eq(require("lazy.core.config").plugins["claudecode.nvim"], nil, "Claude uses no separate claudecode.nvim plugin")
+t.eq(vim.fn.exists(":ClaudeCode"), 0, "Claude uses the shared AI commands")
 local file = vim.api.nvim_create_buf(false, true)
 vim.b[file].agent_workbench = { id = "native:codex", kind = "codex" }
 t.eq(ai_term.agent_of(file), nil, "a file cannot become an agent terminal from metadata alone")

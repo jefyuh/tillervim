@@ -1,4 +1,3 @@
--- Shared by the pre-install wizard and the distribution's spec resolver.
 local M = {}
 M.themes = {
   ["solarized-osaka"] = "craftzdog/solarized-osaka.nvim",
@@ -15,21 +14,13 @@ M.themes = {
   material = "marko-cerovac/material.nvim",
   default = false, -- Built into Neovim.
 }
-M.languages = { "bash", "c", "dart", "frontend", "go", "java", "json", "python", "rust", "tex", "typescript", "yaml" }
-M.bridges = {
-  antigravity = { label = "Antigravity", adapter = "antigravity", command = "agy" },
-  kimi = { label = "Kimi Code", adapter = "kimi_cli", command = "kimi" },
-  opencode = { label = "OpenCode", adapter = "opencode", command = "opencode" },
-  copilot = { label = "GitHub Copilot", adapter = "copilot_acp", command = "copilot" },
-  vibe = { label = "Mistral Vibe", adapter = "mistral_vibe", command = "vibe-acp" },
-}
-M.ai = { "codex", "codex-acp", "antigravity", "antigravity-acp", "kimi", "kimi-acp", "opencode", "opencode-acp", "copilot-acp", "vibe-acp" }
+local bin = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
+M.languages = dofile(bin .. "/../lua/tillervim/config/languages.lua")
 M.defaults = {
   theme = "solarized-osaka", explorer = "oil", completion = "local", languages = M.languages,
-  ai = { "codex", "codex-acp" },
 }
 function M.validate(profile)
-  assert(type(profile) == "table" and not vim.islist(profile), "tillervim.json must contain an object")
+  assert(type(profile) == "table" and not vim.islist(profile), "Expected a table of preferences")
   for key, value in pairs(profile) do
     assert(M.defaults[key] ~= nil, "Unknown preference: " .. key)
     if key == "theme" then
@@ -51,14 +42,40 @@ function M.validate(profile)
   return vim.tbl_extend("force", vim.deepcopy(M.defaults), profile)
 end
 
-function M.read(root)
+function M.legacy(root)
   local path = root .. "/tillervim.json"
   local stat, err, code = vim.uv.fs_stat(path)
   if not stat and code == "ENOENT" then return vim.deepcopy(M.defaults) end
   assert(stat, err)
   local raw = table.concat(vim.fn.readfile(path, "b"), "\n")
-  local ok, value = pcall(function() return M.validate(vim.json.decode(raw)) end)
+  local ok, value, legacy = pcall(function()
+    local data = vim.json.decode(raw)
+    local agents = data.ai
+    data.ai = nil
+    if agents ~= nil and not next(data) then data = vim.empty_dict() end
+    return M.validate(data), agents
+  end)
   assert(ok, path .. ": " .. tostring(value))
-  return value, raw
+  return value, legacy, raw
+end
+
+function M.theme(name)
+  local lines = { "return {", '  { "craftzdog/solarized-osaka.nvim", enabled = false },' }
+  if name ~= "default" then
+    local plugin = M.themes[name]
+    local module = ({ catppuccin = "catppuccin", ["rose-pine"] = "rose-pine" })[name]
+    lines[#lines + 1] = "  {"
+    lines[#lines + 1] = ('    %q,'):format(plugin)
+    if module then lines[#lines + 1] = ('    name = %q,'):format(module) end
+    lines[#lines + 1] = "    lazy = false, priority = 1000,"
+    lines[#lines + 1] = "    config = function(_, opts)"
+    if name ~= "everforest" and name ~= "nord" then
+      lines[#lines + 1] = ('      if next(opts) then require(%q).setup(opts) end'):format(name)
+    end
+    lines[#lines + 1] = ('      vim.cmd.colorscheme(%q)'):format(name)
+    vim.list_extend(lines, { "    end,", "  }," })
+  end
+  lines[#lines + 1] = "}"
+  return lines
 end
 return M

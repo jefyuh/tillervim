@@ -410,6 +410,15 @@ the clipboard and unnamed register. A buffer with no file is refused. The
 module changes nothing when required; `plugins/editor/yank-path.lua` declares
 the mappings.
 
+## Startup (`tillervim.bootstrap`)
+
+After the host checks its working directory, enables the loader and adds the
+distribution to `runtimepath`, `require("tillervim.bootstrap").setup({ config_root = root })`
+starts lazy.nvim. `config_root` defaults to `stdpath("config")`. The selected
+directory owns the lockfile and personal overrides, including for `nvim -u`.
+The bootstrap uses the checkout that supplied `tillervim`, imports distribution
+specs first and skips the personal import when `lua/plugins/` has no Lua files.
+
 ## Working Directory (`tillervim.util.cwd`)
 
 `tillervim.plugins` loads `tillervim.bootstrap.setup` while lazy.nvim imports the distribution specs.
@@ -428,7 +437,7 @@ cwd or set a window/tab-local directory. The hook runs once; buffer switches
 never move cwd. It uses Neovim's filesystem APIs without loading a tillervim.plugins.
 
 A shell can outlive its deleted directory, leaving `vim.uv.cwd()` unavailable.
-Before loading settings or plugins, `lua/tillervim/bootstrap/setup.lua` prints an error
+Before loading settings or plugins, the host's `init.lua` prints an error
 with the original `$PWD` when known and exits with status 1. Change to an
 existing directory in the shell and retry. Bootstrap never guesses another
 cwd. New target files and missing target parents are allowed; saving creates
@@ -1190,7 +1199,7 @@ llama-service also have their own local specs and package README files.
 key_profile and panel. `agent_workbench.options` validates/copies them; lists
 replace, dictionaries partially override and false disables optional behavior.
 `options()` returns a copy. `agent_workbench.state.build(list)` validates and
-derives provider, native agent, key-profile and ACP records. Native kinds are `codex`, `antigravity`, `kimi` and `opencode`. The host resolves personal transport selections before calling setup. Bad providers fail startup naming the provider, rather than
+derives provider, native agent, key-profile and ACP records. Native kinds are `codex`, `claude`, `antigravity`, `kimi` and `opencode`. Workbench expands built-in `tui = true`, `acp = true` and HTTP adapter defaults during setup. Bad providers fail startup naming the provider, rather than
 leaving a key that fails later. `_set_providers` is a test seam, not consumer API.
 
 Live state is separate: state.use_key selects an HTTP profile and updates the
@@ -1202,13 +1211,13 @@ cannot mutate these by editing the original declaration or a returned table.
 Providers have unique name/label, optional cli_api_key, and any of:
 
 - `tui = { kind = "codex" }`, one per native kind;
-- `acp = { adapter, command, auth_method? }`, CLI bridge/subscription;
+- `acp = { adapter, command, auth_method? }`, CLI bridge/CLI account;
 - `api = { adapter, api_key, name?, label?, model? }`, HTTP/API credits.
 
 `api_key` accepts `"$VAR"` (environment variable), a literal secret string, or `function() -> string|nil` (never a CLI billing variable). Built-in Anthropic/OpenAI adapter safeguards also
 cover restored chats; builtin Codex ACP defaults to chat-gpt authentication.
 No code writes billing variables. backends() yields native, ACP, HTTP in provider
-order and reports availability and billing. Missing CLI/bridge/key entries are
+order and reports availability and credential source. Missing CLI/bridge/key entries are
 not offered. Chat adapter identity is fixed at creation; switching keys never
 moves or restarts a terminal/chat.
 
@@ -1240,7 +1249,7 @@ local slot = require("agent_workbench.slot")
 --          agent?, chat?, win? }
 slot.list()               -- every open chat: running agents, then live chats
 slot.shown(tab?)          -- the items a non-floating window shows in `tab`
-slot.label(item)          -- "Codex · terminal · subscription", a chat's adapter,
+slot.label(item)          -- "Codex · terminal · CLI account", a chat's adapter,
                           -- kind and name
 slot.where(item)          -- "● here", "tab N" or "hidden"
 slot.state(item)          -- the owner's window: "here", "elsewhere" or "hidden"
@@ -1317,7 +1326,7 @@ pins it with stand-in agents and real API chats that never send.
 ## AI Companion Chats (`agent_workbench.companion`)
 
 CodeCompanion's two chat kinds, as the slot puts them on screen: `acp` (an
-agent CLI over ACP, on the subscription) and `http` (a key profile over HTTP,
+agent CLI over ACP, using the CLI account) and `http` (a key profile over HTTP,
 on API credits). Upstream's Toggle and Add only know `last_chat`, so this
 module creates a chat of exactly the backend asked for and shows exactly the
 chat asked for. It never calls upstream's `Chat.open` without a window: that
@@ -1462,19 +1471,15 @@ defines an `<Esc>`-prefixed sequence. Snacks' own 200ms `<esc>` double-tap is
 disabled via `keys.term_normal = false`. `<C-\><C-n>` (or any personal exit
 mapping) leaves Terminal-mode.
 
-Mouse clicks that land inside the panel are swallowed so Terminal-mode survives
-them. Nvim only forwards a mouse event to a terminal job that asked for mouse
-reporting, and neither TUI asks, so Nvim handled the click itself — which means
-leaving Terminal-mode, and made a click that merely returned focus to the
-terminal window look like a random drop into Normal mode. Clicks on another
-window still move there. This applies only to unwrapped inline panels whose TUI
-does not request mouse reporting: under the tmux wrapper (`set-option -g mouse on`)
-or an alternate-screen TUI that enables mouse reporting itself (Antigravity's
-`altScreenMode`, OpenCode), Nvim forwards clicks, drags and wheel events and
-Terminal-mode survives on its own, while mapping clicks there would steal mouse
-selection and click-to-expand from the TUI. Unwrapped inline panels also swallow
-downward wheel ticks inside the panel while in Terminal-mode so rolling down at
-the live bottom does not drop into Normal mode.
+Nvim forwards clicks, drags and both wheel directions when a terminal requests
+mouse reporting. TillerVim leaves these events available to Claude Code,
+OpenCode, Antigravity with `altScreenMode` set to `always`, and tmux wrappers.
+This lets you scroll back down to new messages in Claude Code.
+
+In unwrapped inline panels without mouse reporting, Nvim can leave Terminal-mode
+when you click or scroll down at the live bottom. TillerVim ignores those events
+inside the panel to keep terminal input active. You can still scroll up to read
+history or click another window to focus it.
 
 Scrolling from terminal-Normal mode is forwarded into the pane, and terminal
 input is restored afterwards. This is the wrapped path's counterpart to the

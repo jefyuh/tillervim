@@ -58,16 +58,28 @@ function M.new(kind)
     if not session then return true end
     launch.stop_tmux(session.buf, kind)
     local ok, err = terminals.stop(session)
-    if ok then session = nil end
+    if ok then
+      session = nil
+      if kind == "claude" and package.loaded["agent_workbench.editor"] then
+        require("agent_workbench.editor").stage_seed(nil, { agent = kind })
+      end
+    end
     return ok, err
   end
   local function open(extra)
     if not backend.running() then
+      -- An exited PTY can leave an unconsumed editor seed. Its replacement
+      -- must not inherit that draft, even when the readiness callback is pending.
+      if kind == "claude" and session and package.loaded["agent_workbench.editor"] then
+        require("agent_workbench.editor").stage_seed(nil, { agent = kind })
+      end
       local config = require("agent_workbench.options").get()
       local native = assert(config.native[kind])
       local argv = vim.list_extend({ native.command }, native.args)
       if kind == "antigravity" then
         vim.list_extend(argv, require("agent_workbench.plugins").antigravity_args(native.command))
+      elseif kind == "claude" then
+        vim.list_extend(argv, require("agent_workbench.plugins").claude_args())
       end
       vim.list_extend(argv, extra or {})
       local env = terminal_env()
@@ -77,6 +89,7 @@ function M.new(kind)
         cwd = root,
         env = env,
         width = config.panel.width,
+        position = config.panel.position,
       })
     end
     local win = backend.window()
@@ -152,6 +165,7 @@ function M.new(kind)
       return
     end
     if kind == "kimi" then return open({ "--session" }) end
+    if kind == "claude" then return open({ "--resume" }) end
     if kind == "antigravity" then
       open()
       if session and backend.running() then send_agy_slash(session, "/resume") end
@@ -161,14 +175,45 @@ function M.new(kind)
     vim.notify("Use the CLI's session picker in this terminal")
   end
   function backend.select_model()
+    if kind == "claude" then
+      if backend.running() then
+        open()
+        return vim.notify("Claude Code is already running: use /model in it", vim.log.levels.INFO)
+      end
+      vim.ui.select({ "default", "sonnet", "opus", "haiku" }, { prompt = "Claude Code model" }, function(model)
+        if not model then return end
+        -- A different action may have started this backend while the picker was open.
+        open({ "--model", model })
+      end)
+      return
+    end
     open()
     vim.notify("Choose the model in this CLI's interface")
   end
+  if kind == "claude" then backend.asks_first = { select_model = true } end
   function backend.send_text(text)
     open()
     local payload = text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\27", "")
-    local ok, err = terminals.send(session, "\27[200~" .. payload .. "\27[201~")
-    assert(ok, err and err.message)
+    local target = session
+    local function send()
+      if session ~= target or not backend.running() then return end
+      local ok, err = terminals.send(target, "\27[200~" .. payload .. "\27[201~")
+      if kind ~= "claude" then assert(ok, err and err.message)
+      elseif not ok then vim.notify(err and err.message or "Agent refused context", vim.log.levels.WARN) end
+    end
+    if kind == "claude" and not require("agent_workbench.editor").tui_ready(target.buf) then
+      require("agent_workbench.editor").when_ready(
+        function() return session == target and backend.buf() or nil end,
+        send,
+        function()
+          if session == target and backend.running() then
+            vim.notify("Claude Code did not reach its prompt; context was not sent", vim.log.levels.WARN)
+          end
+        end
+      )
+    else
+      send()
+    end
   end
   function backend.add_path(path, modified)
     open()
@@ -199,6 +244,25 @@ function M.new(kind)
     end)
   end
   function backend.edit_prompt(opts)
+    if kind == "claude" then
+      opts = opts or {}
+      open()
+      local target = session
+      local editor = require("agent_workbench.editor")
+      editor.stage_seed(opts.seed, {
+        agent = kind, on_consumed = opts.on_consumed, on_expired = opts.on_expired, ttl_ms = opts.ttl_ms,
+      })
+      local function edit()
+        if session == target and backend.running() then terminals.send(target, editor.EDIT_KEY) end
+      end
+      if editor.tui_ready(target.buf) then return edit() end
+      editor.when_ready(function() return session == target and backend.buf() or nil end, edit, function()
+        if session ~= target then return end
+        editor.stage_seed(nil, { agent = kind })
+        vim.notify("Claude Code did not reach its prompt — press <leader>ai again", vim.log.levels.WARN)
+      end)
+      return
+    end
     if opts and (opts.on_consumed or opts.on_expired) then
       if opts.on_expired then opts.on_expired() end
       return vim.notify("Review draft kept. Use an ACP chat for integrated review.", vim.log.levels.WARN)

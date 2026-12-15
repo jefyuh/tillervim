@@ -4,11 +4,24 @@ local root = t.root
 -- The loader starts before host helpers and plugin specs, rather than waiting
 -- for lazy.nvim to enable it after the initial bootstrap modules have loaded.
 t.eq(vim.loader.enabled, true, "vim.loader is enabled")
-local first_statement
-for line in io.lines(root .. "/lua/tillervim/bootstrap/setup.lua") do
-  if not line:match("^%s*%-%-") and line:match("%S") then first_statement = line break end
+for _, file in ipairs({ "/init.lua", "/starter/init.lua" }) do
+  local enabled, first_import = false, nil
+  local host = {
+    vim = {
+      loader = { enable = function() enabled = true end },
+      uv = { cwd = vim.uv.cwd, fs_stat = function() return true end },
+      fn = vim.fn, g = {}, opt = { rtp = { prepend = function() end } },
+    },
+    debug = debug,
+    require = function(name)
+      assert(enabled, "loader must precede " .. name)
+      first_import = first_import or name
+      return { setup = function() end }
+    end,
+  }
+  setfenv(assert(loadfile(root .. file)), host)()
+  t.ok(first_import ~= nil, file .. " enables the loader before its first import")
 end
-t.eq(first_statement, "vim.loader.enable()", "setup enables the loader before other initialization")
 
 -- Data files may construct tables, but cannot import runtime modules, change
 -- globals or call editor APIs. Returned data contains no deferred callbacks.

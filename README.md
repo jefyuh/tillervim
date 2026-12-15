@@ -22,13 +22,13 @@ configuration is a separate repository containing ordinary Lua and lazy.nvim spe
 - **Optional local ghost text:** Minuet and the bundled llama-service package.
   Its model starts only with an attached UI and an eligible file, never headless.
 
-Native terminals support Codex, Antigravity, Kimi Code and OpenCode. Each terminal and ACP chat transport can be selected independently. See the [setup guide](docs/SETUP.md) for themes, Snacks Explorer, language modules, dependencies and authentication.
+Native terminals support Codex, Claude Code, Antigravity, Kimi Code and OpenCode. Each terminal and ACP chat transport can be selected independently. See the [setup guide](docs/SETUP.md) for themes, Snacks Explorer, language modules, dependencies and authentication.
 
 ## Requirements
 
 Provide Neovim **0.12.5+**, Git and ripgrep. Syncing Treesitter parsers requires a C compiler and tree-sitter CLI **0.26.1+**. A Nerd Font renders icons. Provide project SDKs for the languages you enable.
 
-Each selected AI transport has its own prerequisites. The native Codex terminal uses `codex` with optional tmux rendering. Codex ACP uses the separate `codex-acp` executable. Optional HTTP API providers are declared explicitly in personal `agent-workbench.nvim` `opts.providers`. See the [setup guide](docs/SETUP.md) for the other executables and sign-in methods.
+Configure all terminal, ACP and HTTP entries in `lua/plugins/agent.lua` under `opts.providers`. Codex uses `codex` and `codex-acp`; Claude Code uses `claude` and `claude-agent-acp`. See the [setup guide](docs/SETUP.md) for migration, executables and sign-in methods.
 
 ## Install
 
@@ -40,44 +40,30 @@ tillervim_source="$(mktemp -d)"
 git clone --depth 1 https://github.com/jefyuh/tillervim.git "$tillervim_source"
 mkdir -p ~/.config/nvim
 cp -R "$tillervim_source/starter/." ~/.config/nvim/
-~/.config/nvim/bin/tillervim setup
-~/.config/nvim/bin/tillervim sync
 nvim
 ```
 
-lazy.nvim installs TillerVim and its dependencies on first launch. Commit your
+Only `init.lua` is required. For non-default choices, run `"$tillervim_source/bin/tillervim" setup` before opening Neovim, or add your own Lua overrides. Use `:TillerSync` to install missing dependencies and `:checkhealth tillervim` for diagnostics.
+
+On first launch the starter clones TillerVim into lazy.nvim's managed directory.
+TillerVim then installs lazy.nvim and loads its dependencies. Commit your
 own configuration and `lazy-lock.json` to your own repository. Use `:Lazy` to
 review updates. Updating TillerVim does not rewrite your personal files.
 
-The starter loads the distribution first, then your plugin specs:
-
-```lua
-require("lazy").setup({
-  spec = {
-    { "jefyuh/tillervim", import = "tillervim.plugins" },
-    { import = "plugins" },
-  },
-  defaults = { lazy = true, version = false },
-  rocks = { enabled = false },
-})
-```
-
-The complete bootstrap is in [starter/](starter/). Leaders are set in its
-`init.lua` before plugin keys are resolved; the default leader is Space and the
-local leader is comma.
+The [starter](starter/init.lua) sets Space and comma as leader and local leader.
+The [shared bootstrap](lua/tillervim/bootstrap/init.lua) configures lazy.nvim,
+loads the distribution, then imports any personal specs in `lua/plugins/`.
+To migrate, update TillerVim with your current configuration first. Merge your
+leader settings into the new starter and retire `lua/config/lazy.lua` after
+reviewing any custom settings there.
 
 ## Personal configuration
 
 ```text
 ~/.config/nvim/
-├── init.lua
-├── bootstrap.lua      # Early loader/cwd validation
-├── bin/tillervim      # setup, sync, doctor
-├── configure.lua      # Pre-plugin wizard and checks
-├── profile.lua        # Starter catalogue and validation
-├── tillervim.json     # Personal choices written by setup
+├── init.lua           # Entry point, leaders and early cwd check
 ├── lua/config/
-│   ├── lazy.lua       # Plugin manager and imports
+│   ├── languages.lua  # Optional list; absent means all language modules
 │   ├── options.lua    # vim.opt and vim.g, after editor defaults
 │   ├── keymaps.lua    # vim.keymap.set/del, after default mappings
 │   └── autocmds.lua   # Your autocommands
@@ -85,7 +71,7 @@ local leader is comma.
 └── lazy-lock.json     # Versions of your installed distribution and plugins
 ```
 
-TillerVim loads these optional user files once. Options load after editor-core
+Create only the overrides you need. Options load after editor-core
 settings and before other startup plugins; autocommands and mappings load at
 `User LazyDone`. The starter records its own source directory, so configuration
 navigation follows the active config even when launched with `nvim -u /path/init.lua`.
@@ -138,7 +124,14 @@ Our own packages expose their own options and callable APIs. For example:
 return {
   "agent-workbench.nvim",
   optional = true, -- Override the bundled package once its distribution is installed.
-  opts = { terminal = { provider = "native" }, panel = { width = 100 } },
+  opts = function(_, opts)
+    opts.panel = { width = 100, position = "left" }
+    opts.providers = {
+      { name = "codex", tui = true, acp = true },
+      { name = "claude", tui = true },
+      { name = "openai", api = { api_key = "$NVIM_OPENAI_KEY" } },
+    }
+  end,
 }
 ```
 

@@ -7,6 +7,8 @@ return {
   end,
   opts = function()
     local ai = require("agent_workbench.state")
+    local ai_edge = ai.panel.position == "left" and "left" or "right"
+    local dap_edge = ai_edge == "left" and "right" or "left"
 
     -- snacks.terminal sets vim.b[buf].snacks_terminal = { cmd, id, win, ... }.
     -- A native agent -- whichever one -- always has an
@@ -19,6 +21,32 @@ return {
     -- they float, edgy must claim none of them: its bottom slot would pull the
     -- float straight into the layout the moment it opens.
     local terminals_float = require("editor_core.terminal").floats()
+
+    -- Debug panels. dapui still decides when these exist; edgy decides where
+    -- they sit, the same as every other panel here. They take the side opposite
+    -- the AI panels so debug views and AI chats keep independent widths.
+    local dap_views = {
+      { title = "DAP Scopes",      ft = "dapui_scopes",      size = { height = 0.25 } },
+      { title = "DAP Breakpoints", ft = "dapui_breakpoints", size = { height = 0.25 } },
+      { title = "DAP Stacks",      ft = "dapui_stacks",      size = { height = 0.25 } },
+      { title = "DAP Watches",     ft = "dapui_watches",     size = { height = 0.25 } },
+    }
+    local ai_views = {
+      -- Constant titles: edgy reads them once, and which agent or chat
+      -- holds the slot changes after that. With winbar off they are never
+      -- drawn anyway.
+      {
+        title = "AI agent",
+        ft = "agent_terminal",
+        filter = is_agent_term,
+        size = { width = ai.panel.width },
+      },
+      {
+        title = "CodeCompanion",
+        ft = "codecompanion",
+        size = { width = ai.panel.width },
+      },
+    }
 
     return {
       animate = { enabled = false },
@@ -39,42 +67,17 @@ return {
         ["[W"] = false,
       },
       options = {
-        -- edgy owns the final say on right-sidebar geometry: it re-applies these
+        -- edgy owns the final say on sidebar geometry: it re-applies these
         -- sizes on BufWinEnter/WinResized, overriding whatever snacks or
         -- CodeCompanion asked for at open time. Read the shared width so the
-        -- three AI panels cannot drift apart.
-        right  = { size = ai.panel.width },
-        bottom = { size = 15 },
-        -- Matches nvim-dap-ui's own default width, so the panels do not jump
-        -- between dapui opening them and edgy claiming them.
-        left   = { size = 40 },
+        -- AI panels cannot drift apart; the opposite edge matches nvim-dap-ui's
+        -- own default width so panels do not jump when edgy claims them.
+        [ai_edge]  = { size = ai.panel.width },
+        bottom     = { size = 15 },
+        [dap_edge] = { size = 40 },
       },
-      -- Debug panels. dapui still decides when these exist; edgy decides where
-      -- they sit, the same as every other panel here. The left edge is
-      -- otherwise unused: aerial sits inside the editor area on the right
-      -- (lua/tillervim/plugins/editor/aerial.lua) and the AI panels own the right edge.
-      left = {
-        { title = "DAP Scopes",      ft = "dapui_scopes",      size = { height = 0.25 } },
-        { title = "DAP Breakpoints", ft = "dapui_breakpoints", size = { height = 0.25 } },
-        { title = "DAP Stacks",      ft = "dapui_stacks",      size = { height = 0.25 } },
-        { title = "DAP Watches",     ft = "dapui_watches",     size = { height = 0.25 } },
-      },
-      right = {
-        -- Constant titles: edgy reads them once, and which agent or chat
-        -- holds the slot changes after that. With winbar off they are never
-        -- drawn anyway.
-        {
-          title = "AI agent",
-          ft = "agent_terminal",
-          filter = is_agent_term,
-          size = { width = ai.panel.width },
-        },
-        {
-          title = "CodeCompanion",
-          ft = "codecompanion",
-          size = { width = ai.panel.width },
-        },
-      },
+      [ai_edge] = ai_views,
+      [dap_edge] = dap_views,
       bottom = {
         {
           title = "Terminal",

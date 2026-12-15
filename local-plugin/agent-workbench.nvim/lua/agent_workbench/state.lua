@@ -12,6 +12,11 @@ local TUI_KINDS = {
     prompt_pattern = "/editor/[^/]*%.md$", -- $CODEX_HOME/editor/*.md
     capabilities = { tree_add = false },
   },
+  claude = {
+    command = settings.native.claude.command,
+    prompt_pattern = "/claude%-prompt%-[^/]*%.md$",
+    capabilities = {},
+  },
 }
 
 for _, kind in ipairs({ "antigravity", "kimi", "opencode" }) do
@@ -291,6 +296,10 @@ function M.key_setting()
   return M.key.auto and "auto" or M.key.name
 end
 
+function M.credentials(kind)
+  return kind == "http" and "API credits" or "CLI account"
+end
+
 ---A way to start a chat, as the new-chat picker (local-plugin/agent-workbench.nvim/lua/agent_workbench/slot.lua) offers it.
 ---@class ai.Backend
 ---@field id string "codex", "acp:<adapter>" or "api:<profile>"
@@ -302,10 +311,12 @@ end
 ---@field profile? string http: the key profile
 ---@field api_key? string http: the profile's NVIM_* variable
 ---@field model? string http: the profile's pinned model
----@field label string what it is, where it runs and who bills it
+---@field display_name string
+---@field transport string
+---@field label string
 ---@field available boolean whether it can start here
 ---@field why? string why it cannot
----@field warn? string a CLI billing variable that is set, so "subscription" may not hold
+---@field warn? string
 
 ---Every way to start a chat, available or not: the terminals, then the ACP
 ---chats, then the API chats, each in provider order. Answering reads PATH and
@@ -319,7 +330,7 @@ function M.backends()
     local ok = vim.fn.executable(a.command) == 1
     all[#all + 1] = {
       id = kind, kind = "native", provider = a.provider, agent = kind, command = a.command,
-      label = a.label .. (kind == "codex" and " · terminal · subscription" or " · terminal · CLI account"),
+      display_name = a.label, transport = "terminal",
       available = ok, why = not ok and (a.command .. " not found") or nil, warn = warn_of(a.cli_api_key),
     }
   end
@@ -327,7 +338,7 @@ function M.backends()
     local ok = vim.fn.executable(a.command) == 1
     all[#all + 1] = {
       id = "acp:" .. a.adapter, kind = "acp", provider = a.provider, adapter = a.adapter, command = a.command,
-      label = a.label .. (a.adapter == "codex" and " · CodeCompanion ACP · subscription" or " · CodeCompanion ACP · CLI account"),
+      display_name = a.label, transport = "CodeCompanion ACP",
       available = ok, why = not ok and (a.command .. " not found") or nil, warn = warn_of(a.cli_api_key),
     }
   end
@@ -337,9 +348,12 @@ function M.backends()
     all[#all + 1] = {
       id = "api:" .. name, kind = "http", provider = kp.provider, adapter = name, profile = name,
       api_key = kp.api_key, key_spec = kp.key_spec, model = kp.model,
-      label = kp.label .. " · CodeCompanion API · API credits",
+      display_name = kp.label, transport = "CodeCompanion API",
       available = ok, why = not ok and (kp.api_key .. " is not set") or nil,
     }
+  end
+  for _, entry in ipairs(all) do
+    entry.label = table.concat({ entry.display_name, entry.transport, M.credentials(entry.kind) }, " · ")
   end
   return all
 end

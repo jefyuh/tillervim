@@ -830,7 +830,7 @@ index 那一侧有未保存的修改时不会关闭：在那里 `:w` 会暂存�
 `,1`–`,9` 选择编号，再按不会关闭。`al` 切 chat，`ac` 隐藏/恢复上次 chat，
 `af` 聚焦，`az`（或在 Normal / Insert / Terminal 模式下直接按 `<C-.>`）让当前 AI 对话铺满编辑区，保留标签栏和状态栏。再按一次恢复面板和原来的焦点。切回编辑窗口也会让面板归位。`ai` 编辑 prompt。
 
-原生终端支持 Codex、Antigravity、Kimi Code 和 OpenCode。四种终端均有可单独选择的 ACP 入口，OpenAI HTTP 另选。见[终端与聊天配置](SETUP_CN.md)。
+原生终端支持 Codex、Claude Code、Antigravity、Kimi Code 和 OpenCode。各终端均有可单独选择的 ACP 入口，OpenAI HTTP 另选。见[终端与聊天配置](SETUP_CN.md)。
 `an` 列出传输方式、计费和可用性；运行中的原生入口复用同一会话。显示一个目标只隐藏
 本 tab 的其他 AI 窗口，保留 buffer 和进程。目标在其他 tab 可见时跳转并提示。
 本 tab 显示的终端副本仍是此处的投递目标。唯一普通窗口不能隐藏，浮窗不算额外窗口。
@@ -840,13 +840,13 @@ index 那一侧有未保存的修改时不会关闭：在那里 `:w` 会暂存�
 HTTP chat 接收 buffer 文本。目录列表明确拒绝，本期没有 Claude 专属 Oil 操作。
 从 CodeDiff 使用 chat 键时，作用于来源 tab。
 
-`ai` 通过 Codex 的 `ctrl+g` 和 `$EDITOR` 把真实输入草稿交给本 Nvim。
-`<C-d>` 返回，取消保留原输入。`<C-v>` 暂存图片并在编辑窗旁弹出 `Snacks.image` 真实缩略图预览（`<M-p>` 折叠为紧凑 `[Image #N]` 徽章，`<M-n>` 切换多图），在 editor 关闭后交给 Codex 自身
-的附件通道并同步到终端面板预览。在任意原生终端面板（`codex`、`agy`、`kimi`、`opencode`）中直接按 `<C-v>` 贴图时，同样会在面板右上角挂出不抢焦点的缩略图与醒目 `[Image #N]` 徽章（`<M-p>` 或 Normal 模式 `,p` 折叠，`<M-n>` 切换多图，`<M-x>` 或 Normal 模式 `,d` 关闭，`<CR>` 提交或 `<C-c>` 取消时自动清理）。其他程序的 editor 请求没有 agent owner，不接受 seed 或图片。
+`ai` 通过 Codex 或 Claude Code 的 `ctrl+g` 和 `$EDITOR` 把真实输入草稿交给本 Nvim。
+`<C-d>` 返回，取消保留原输入。`<C-v>` 暂存图片并在编辑窗旁弹出 `Snacks.image` 真实缩略图预览（`<M-p>` 折叠为紧凑 `[Image #N]` 徽章，`<M-n>` 切换多图），在 editor 关闭后交给对应 CLI 自身
+的附件通道并同步到终端面板预览。在任意原生终端面板（`codex`、`claude`、`agy`、`kimi`、`opencode`）中直接按 `<C-v>` 贴图时，同样会在面板右上角挂出不抢焦点的缩略图与醒目 `[Image #N]` 徽章（`<M-p>` 或 Normal 模式 `,p` 折叠，`<M-n>` 切换多图，`<M-x>` 或 Normal 模式 `,d` 关闭，`<CR>` 提交或 `<C-c>` 取消时自动清理）。其他程序的 editor 请求没有 agent owner，不接受 seed 或图片。
 `ar` 恢复，`aR` 继续，`am` 选模型；会话运行时只聚焦，不向可能含草稿或审批的输入框
-写入命令。`at`/`aT` 阅读 Codex JSONL transcript，独立于终端滚动历史。
+写入命令。`at`/`aT` 阅读 Codex 或 Claude JSONL transcript，独立于终端滚动历史。
 
-个人 `tillervim.json` 选择入口。自定义 provider、HTTP profile、面板宽度、启动参数和本地插件目录在个人 `lua/plugins/` 的 `agent-workbench.nvim` spec 中配置。
+在个人 `lua/plugins/agent.lua` 的 `opts.providers` 中统一选择终端、ACP 和 HTTP 入口。面板宽度与位置、启动参数和本地插件目录也在该 `agent-workbench.nvim` spec 中配置。
 `terminal.provider` 可为 `native`、`snacks` 或自定义内嵌 adapter。tmux 帧合成独立选择（`opts.native.codex.wrap_tmux = false` 或 `opts.native.antigravity.wrap_tmux = false` 关闭）。runner/watchdog/teardown 保留启动错误、CJK、滚动历史，
 清理所属后代进程；不写 CLI 配置。
 
@@ -855,26 +855,29 @@ HTTP chat 接收 buffer 文本。目录列表明确拒绝，本期没有 Claude 
 `OPENAI_API_KEY` 可能改变计费并会提示。Codex ACP 使用 `chat-gpt` 登录，不静默借用 CLI key。
 详见 [AI 快捷键](../README_CN.md#常用按键)。
 
+Claude 原生 `ar`/`aR` 使用 `--resume`/`--continue`，`am` 在新会话启动前选择模型。
+`claude-acp` 使用 CodeCompanion 内置的 `claude_code` adapter 和独立的
+`claude-agent-acp` 程序。需要自动 review 轮次时选择 ACP；Claude TUI 不注入 review
+hook，也不提供 IDE diff 命令。
+
 ### 原生终端的本地插件
 
 个人 `agent-workbench.nvim` spec 的 `opts.plugin_dirs` 声明目录。
-入口可为插件目录或带 `codex/<plugin>`、`antigravity/<plugin>` 的分发根目录。
-新建原生终端时解析对应的包。Antigravity 通过 `agy plugin install` 暂存插件，
+入口可为插件目录或带 `codex/<plugin>`、`claude/<plugin>`、`antigravity/<plugin>` 的分发根目录。
+新建原生终端时解析对应的包。Claude 用 `--plugin-dir` 仅对本次会话加载。Antigravity 通过 `agy plugin install` 暂存插件，
 再通过 `--add-dir` 加载临时工作区。安装器会提示跳过的 Claude 组件。Codex 使用临时 `CODEX_HOME` 运行
 `plugin add` 刷新快照，仅共享真实 plugin cache；marketplace/enabled 覆盖只属于本次调用，
 不改变用户配置和全局启用状态。
 
 ### 三种问 AI 的方式
 
-| 工作流 | 传输 / 计费 | 用途 |
+| 工作流 | 传输 / 凭据来源 | 用途 |
 | --- | --- | --- |
-| 原生 Codex | 原生 CLI / ChatGPT 登录 | 完整 TUI 和 prompt editor |
-| Antigravity、Kimi Code、OpenCode 终端 | 内嵌 CLI / 对应账号 | 交互会话、文件引用、草稿文本 |
-| 其他 ACP 聊天 | CodeCompanion / 对应账号 | 使用所选 Agent 聊天和审阅 |
-| Codex ACP chat | CodeCompanion + codex-acp / ChatGPT 登录 | 带 CLI 工具的 chat UI |
+| 原生终端 | terminal / CLI account | 交互会话、文件引用、草稿文本 |
+| ACP 聊天 | CodeCompanion ACP / CLI account | 使用所选 Agent 聊天和审阅 |
 | HTTP API chat / inline | HTTP / API credits | 对话或 `ae` 行内编辑（在个人 `opts.providers` 中显式声明） |
 
-Picker 标明区别和可用性。HTTP key 按各 profile 的 `api_key` 解析；chat 创建后 adapter 固定。
+`CLI account` 表示使用 CLI 的凭据，不代表已验证订阅。Codex ACP 默认请求 ChatGPT 登录。若设置了可能影响 CLI 计费的环境变量，菜单会提示。`API credits` 使用 HTTP profile 的 `api_key`；chat 创建后 adapter 固定。
 本地 transcript history 与 `/resume` 恢复 ACP agent 有状态会话是两回事。
 
 幽灵文本是独立的第四条路径：本地 llama-server，只在附着 UI 且文件符合条件时启动。
@@ -943,7 +946,7 @@ ACP/HTTP 反馈加入确切的本进程 chat，成功才确认。Chat 忙碌时�
 
 不按 provider 顺序或隐藏 chat 猜目标。原生 conversation id 包含 session id，
 chat id 包含本进程 nonce，因此另一个 Nvim 同编号 chat 不是同 owner。
-历史 Claude owner 可以读取；没有该后端时只能按同样的显式同 root 规则改投。
+历史 Claude owner 可以读取；所属会话不可用时按同样的显式同 root 规则改投。
 
 ### 各 agent 的局限
 
@@ -955,7 +958,7 @@ chat id 包含本进程 nonce，因此另一个 Nvim 同编号 chat 不是同 ow
 | 重启后 | resume 后确认，或先发 prompt | 原进程 chat owner 已消失 |
 | 写前审批 | CLI 自己配置的策略 | Chat 工具审批 |
 
-原生 argv 保留 `--no-alt-screen --yolo`。Git review 不等于 IDE 提案接受/拒绝。
+原生 Codex argv 保留 `--no-alt-screen --yolo`。Git review 不等于 IDE 提案接受/拒绝。
 Claude IDE protocol/openDiff 及对应键位留待后续扩展。
 
 ### 手动轮次、保存的基线与任选两端

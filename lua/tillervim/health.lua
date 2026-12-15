@@ -73,15 +73,16 @@ function M.check()
   end
 
   health.start("config: external tools")
-  local selected = require("tillervim.profile").selected
+  local languages = require("tillervim.languages")
   local function uses(names)
-    return vim.iter(names):any(function(name) return vim.tbl_contains(selected.languages, name) end)
+    return vim.iter(names):any(function(name) return vim.tbl_contains(languages, name) end)
   end
   local consumers = { go = { "go" }, cargo = { "rust" }, dart = { "dart" }, flutter = { "dart" },
     python3 = { "python" }, node = { "typescript", "frontend", "yaml", "json", "bash", "python" } }
   for _, t in ipairs(vim.tbl_filter(function(tool)
     if tool[1] == "tmux" then
-      return vim.tbl_contains(selected.ai, "codex") or vim.tbl_contains(selected.ai, "antigravity")
+      local agents = require("agent_workbench.state").agents
+      return agents.codex ~= nil or agents.antigravity ~= nil
     end
     return not consumers[tool[1]] or uses(consumers[tool[1]])
   end, executables)) do
@@ -129,7 +130,7 @@ function M.check()
 
   require("agent_workbench.health").check()
   require("git_review.health").check({ retention = require("agent_workbench.review.settings").get().retention })
-  if selected.completion == "local" then require("llama_service.health").check() end
+  if require("lazy.core.config").plugins["minuet-ai.nvim"] then require("llama_service.health").check() end
 end
 
 return M

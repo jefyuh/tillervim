@@ -12,6 +12,19 @@
 local M = {}
 M.root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 
+function M.install_starter(config)
+  vim.fn.mkdir(config, "p")
+  local lines = vim.fn.readfile(M.root .. "/starter/init.lua")
+  for index, line in ipairs(lines) do
+    if line:match("^local distribution = ") then
+      lines[index] = "local distribution = " .. vim.inspect(M.root)
+    else
+      lines[index] = line:gsub("setup%({ config_root", "setup({ offline = true, config_root")
+    end
+  end
+  vim.fn.writefile(lines, config .. "/init.lua")
+end
+
 -- Stand-in terminals declare the same provider-neutral identity as real opens.
 function M.agent_metadata(buf, kind, cwd, command)
   vim.b[buf].agent_workbench = { id = "native:" .. kind, kind = kind, cwd = cwd, cmd = command or { kind } }

@@ -38,15 +38,15 @@ Keep install, usage, configuration and troubleshooting instructions in the repos
   `lua/tillervim/config/`, startup in `lua/tillervim/bootstrap/`, health in
   `lua/tillervim/health.lua`, specs in `lua/tillervim/plugins/`, and inert helpers
   in `lua/tillervim/util/`. Runtime packages stay under `local-plugin/`.
-- `starter/bootstrap.lua` owns early loader/cwd validation. Both the starter
-  and checkout host run it before lazy.nvim can change cwd.
+- The two host `init.lua` files validate cwd and enable the loader before
+  lazy.nvim can change cwd. Keep setup tooling in the distribution's `bin/`.
 - The root `init.lua` is a checkout-local development/test host. `starter/` is
   the installation template for a separate personal configuration repository.
   Users load `{ "jefyuh/tillervim", import = "tillervim.plugins" }` before their
   own plugin specs. No legacy host module forwarding aliases are provided.
-- `tillervim.plugins` prepares the loader, validates cwd, sets default leaders
+- `tillervim.plugins` sets default leaders
   and registers the distribution. It imports editor, coding, ai, ui and git, then the language modules selected in the personal
-  `tillervim.json` in alphabetical order. A missing profile retains the distribution defaults. Unavailable process cwd exits with status 1; new files
+  `lua/config/languages.lua` in alphabetical order. A missing file enables all language modules. Unavailable process cwd exits with status 1; new files
   and missing target parents remain valid startup arguments.
 - Personal `lua/config/options.lua` runs after editor-core defaults and before
   other startup plugins. Personal autocmds/keymaps run once at `User LazyDone`.
@@ -62,7 +62,7 @@ Keep install, usage, configuration and troubleshooting instructions in the repos
   ordinary Neovim APIs and lazy.nvim options directly.
 - `local-plugin/editor-core.nvim` owns editor behavior, key application,
   windows/buffers, DAP/LSP helpers, errors/logging and dashboard rendering.
-  `agent-workbench.nvim` owns Codex controllers, embedded terminal/session
+  `agent-workbench.nvim` owns native agent controllers, embedded terminal/session
   registry, prompt editing, routing, transcripts and review conversation logic.
   `git-review.nvim` owns snapshots/comparisons/CodeDiff. `llama-service.nvim`
   owns the local shared model lifecycle and bundled supervisor.
@@ -98,13 +98,18 @@ Keep install, usage, configuration and troubleshooting instructions in the repos
 
 ## AI Provider Invariants
 
-- Native terminals support Codex, Antigravity (agy), Kimi Code and OpenCode. Codex and Antigravity compose their DEC 2026 TUI frames through per-agent tmux wrappers (`wrap_tmux = true`, keeping wheel passthrough for Antigravity's `altScreenMode`); Antigravity, Kimi Code and OpenCode use independent sessions and have no Codex hook or transcript format. No claudecode.nvim dependency,
-  Claude backend, `:ClaudeCode`, `aa`/`ad` or Oil `aS` key exists. Native Claude
-  IDE/proposal support is a later issue. Historical Claude transcript/label
-  readers remain for old baselines; they do not enable a native backend.
+- Native terminals support Codex, Claude Code, Antigravity (agy), Kimi Code and
+  OpenCode. Each has an independent session. tmux is optional: Codex and
+  Antigravity can compose frames with `wrap_tmux = true`; false or a missing
+  executable uses the direct PTY. The distribution defaults to false.
+  Claude uses the shared terminal, editor and transcript boundaries, session-local
+  plugin argv and native resume/continue/model flags. It adds no IDE listener or
+  native review hooks. Claude IDE/proposal support belongs to issue #18; TUI/ACP
+  support does not complete its protocol, proposal or real-CLI acceptance gates.
+  No claudecode.nvim dependency, `:ClaudeCode`, `aa`/`ad` or Oil `aS` key exists.
 - There is no default chat backend. `tillervim.config.ai.providers` is ordered; each
   entry has unique name, label, optional cli_api_key, and one or more parts:
-  `tui={kind="codex"|"antigravity"|"kimi"|"opencode"}`, `acp={adapter,command,auth_method?}`, or
+  `tui={kind="codex"|"claude"|"antigravity"|"kimi"|"opencode"}`, `acp={adapter,command,auth_method?}`, or
   `api={adapter,api_key,name?,label?,model?}`. Omitted parts are not offered.
   The shipped Codex entry offers native terminal and codex-acp with chat-gpt auth;
   HTTP API providers are declared explicitly in personal `agent-workbench.nvim` `opts.providers`,
@@ -126,7 +131,7 @@ Keep install, usage, configuration and troubleshooting instructions in the repos
   Exact send bytes never append Enter. Failed opens clean partial resources;
   stale-generation exits cannot remove replacement state. Nonzero startup
   exits keep diagnostics readable. Stop is explicit and idempotent.
-- One AI window per tab: native Codex or a CodeCompanion chat. Showing one
+- One AI window per tab: a native agent or a CodeCompanion chat. Showing one
   hides others through their own provider/UI hide, preserving sessions/buffers.
   Never use edgy hide/close or touch another tab. A terminal copy stays where
   it is, cannot hide the owner's other-tab window, and remains the target
@@ -805,8 +810,8 @@ Keep install, usage, configuration and troubleshooting instructions in the repos
   spec-evaluation time.
 - Neovim's built-in `gc`/`gcc` commenting is the default; do not reintroduce a
   comment plugin without a concrete missing capability.
-- Add/remove dependencies through specs and lazy-lock.json together. This
-  Codex release removes claudecode.nvim intentionally; do not reinstall it to
+- Add/remove dependencies through specs and lazy-lock.json together.
+  claudecode.nvim was removed intentionally; do not reinstall it to
   satisfy old tests. A shared developer lazy directory may retain its checkout
   until Lazy clean; the original dirty worktree must remain usable.
 

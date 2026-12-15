@@ -33,33 +33,11 @@ return {
     { "<leader>av", function() require("agent_workbench").review() end, mode = "n", desc = "Review changes since round baseline" },
     { "<leader>aV", function() require("agent_workbench").new_round() end, mode = "n", desc = "Start review round" },
     { "<leader>ax", "<cmd>AI key<cr>", desc = "Switch API key profile…" },
-    { "<leader>ao", require("tillervim.profile").companion and "<cmd>CodeCompanionHistory<cr>" or false, desc = "Browse saved Companion chats" },
+    { "<leader>ao", "<cmd>CodeCompanionHistory<cr>", desc = "Browse saved Companion chats" },
     { "<leader>ae", inline, mode = { "n", "x" }, expr = true, silent = false, desc = "Inline edit…" },
   },
   opts = function()
     local opts = vim.deepcopy(require("tillervim.config.ai"))
-    local codex = opts.providers[1]
-    local parts = { codex = "tui", ["codex-acp"] = "acp" }
-    local profile = require("tillervim.profile")
-    opts.providers = {}
-    local groups = {}
-    for _, id in ipairs(profile.selected.ai) do
-      local name = parts[id] and "codex" or id:gsub("%-acp$", "")
-      local bridge = profile.bridges[name]
-      if not groups[name] then
-        groups[name] = { name = name, label = bridge and bridge.label or codex.label }
-        table.insert(opts.providers, groups[name])
-      end
-      local group = groups[name]
-      if parts[id] then
-        group[parts[id]] = codex[parts[id]]
-        group.cli_api_key = codex.cli_api_key
-      elseif id == name then
-        group.tui = { kind = name }
-      else
-        group.acp = { adapter = bridge.adapter, command = bridge.command }
-      end
-    end
     local git = require("tillervim.util.settings").git()
     opts.review = vim.tbl_deep_extend("force", vim.deepcopy(require("tillervim.config.review")), {
       max_file_size = git.max_file_size, history_limit = git.history_limit, retention = { saved = git.retention.saved },
@@ -78,12 +56,10 @@ return {
   end,
   config = function(_, opts)
     opts.integrations = opts.integrations or {}
-    if opts.integrations.companion == nil then
-      opts.integrations.companion = require("tillervim.profile").companion
-        or vim.iter(opts.providers or {}):any(function(entry) return entry.acp ~= nil or entry.api ~= nil end)
-    end
-    if opts.integrations.companion and not require("tillervim.profile").companion and vim.fn.maparg("<leader>ao", "n") == "" then
-      vim.keymap.set("n", "<leader>ao", "<cmd>CodeCompanionHistory<cr>", { desc = "Browse saved Companion chats" })
+    opts.integrations.companion = require("lazy.core.config").plugins["codecompanion.nvim"] ~= nil
+      and require("tillervim.util.agent").companion(opts)
+    if not opts.integrations.companion and vim.fn.maparg("<leader>ao", "n"):lower() == "<cmd>codecompanionhistory<cr>" then
+      vim.keymap.del("n", "<leader>ao")
     end
     require("agent_workbench").setup(opts)
     require("editor_core.terminal").set_agent_test(require("agent_workbench.terminal").is_agent_buf)

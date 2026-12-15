@@ -49,7 +49,7 @@ end
 
 ---Whether an unwrapped agent TUI enables terminal mouse reporting itself.
 ---
----Alternate-screen TUIs (Antigravity's altScreenMode, OpenCode) enable mouse
+---Alternate-screen TUIs enable mouse
 ---tracking (?1002h/?1006h), so Nvim forwards clicks, drags and wheel events to
 ---the child while keeping Terminal-mode active on its own. Swallowing clicks
 ---there would block click-to-expand and mouse selection inside the TUI.
@@ -57,7 +57,7 @@ end
 ---@return boolean
 local function owns_mouse(buf)
   local kind = M.agent_of(buf)
-  if kind == "opencode" then return true end
+  if kind == "opencode" or kind == "claude" then return true end
   if kind == "antigravity" then
     return command_text(buf):find('"altScreenMode"%s*:%s*"always"') ~= nil
   end
@@ -98,15 +98,6 @@ local function follow_live_output(buf)
   ):wait()
 end
 
--- Nvim only forwards a mouse event to the terminal job when the job asked for
--- mouse reporting. An agent TUI never asks, so Nvim handles the click itself --
--- and handling it means leaving Terminal-mode. Coming back to the window
--- manager and clicking on the Ghostty window is enough to trigger that, which
--- is what made the panel look like it "randomly" returned in Normal mode.
---
--- Under the tmux wrapper tmux does ask, Nvim forwards, and Terminal-mode
--- survives on its own. Mapping there would steal the click from tmux's own
--- copy-mode instead of fixing anything, so this covers the unwrapped path only.
 local MOUSE_KEYS = {
   "<LeftMouse>", "<2-LeftMouse>", "<3-LeftMouse>", "<LeftDrag>", "<LeftRelease>",
   "<RightMouse>", "<MiddleMouse>",

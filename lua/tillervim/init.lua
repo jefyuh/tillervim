@@ -57,6 +57,8 @@ end
 function M.setup()
   if configured then return end
   configured = true
+  vim.api.nvim_create_user_command("TillerSync", function() require("tillervim.sync").run() end,
+    { desc = "Install missing TillerVim dependencies" })
   -- All startup mappings and lazy key handlers exist before user overrides.
   vim.api.nvim_create_autocmd("User", {
     group = vim.api.nvim_create_augroup("tillervim_user_config", { clear = true }),
