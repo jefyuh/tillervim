@@ -19,7 +19,7 @@ local executables = {
   { "cc",      "Treesitter parser builds, ,x compile & run for C",      false },
   { "lazygit", "<leader>gg git UI",                                    false },
   { "curl",    "AI ghost-text requests and llama-server checks",       false },
-  { "gh",      "<leader>G GitHub pickers and status",                  false },
+  { "gh",      "<leader>G GitHub pickers and status, ,p GitHub-rendered Markdown preview", false },
 }
 
 -- Platform-gated tools, appended so `:checkhealth tillervim` elsewhere does not

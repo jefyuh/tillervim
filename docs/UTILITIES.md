@@ -908,6 +908,26 @@ CodeDiff internals remain behind `git_review.view`.
 that file's history in an interactive floating terminal. `plugins/git/lazygit.lua`
 declares `<leader>gg` and `<leader>gf`; requiring the helper starts nothing.
 
+## Markdown Preview (`tillervim.util.markdown_preview`)
+
+```lua
+local preview = require("tillervim.util.markdown_preview")
+
+preview.toggle()    -- stop the current buffer's preview, or open it
+preview.open(buf?)  -- preview a buffer, replacing the running preview
+preview.stop()      -- stop whichever renderer is running
+preview.active()    --> { renderer = "github", file } | { renderer = "local", buf } | nil
+```
+
+One preview runs at a time. `open` asks `gh api rate_limit` (3 s limit) whether
+GitHub is reachable and then starts `gh markdown-preview <file>`; otherwise, or
+when that job exits nonzero, it runs markdown-preview.nvim's `:MarkdownPreview`
+and says why. A buffer without a readable file and
+`vim.g.markdown_preview_github = false` go local without a notice. A running
+local preview is re-pointed, not restarted, because mkdp loses a start that
+follows its own stop too closely. `plugins/editor/markdown-preview.lua` declares
+`,p` and `;P`; requiring the helper starts nothing.
+
 ## CodeDiff Views (`git_review.view`, `git_review.actions`)
 
 `git_review.view` is the one module that reads CodeDiff's internals:

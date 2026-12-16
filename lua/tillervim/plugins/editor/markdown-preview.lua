@@ -21,10 +21,17 @@ return {
     vim.g.mkdp_auto_close = 0
   end,
   keys = {
-    { "<localleader>p", "<cmd>MarkdownPreviewToggle<cr>", desc = "Toggle Markdown preview", ft = "markdown" },
+    -- GitHub's renderer when its API is reachable, this plugin's local one
+    -- otherwise (lua/tillervim/util/markdown_preview.lua).
+    {
+      "<localleader>p",
+      function() require("tillervim.util.markdown_preview").toggle() end,
+      desc = "Toggle Markdown preview",
+      ft = "markdown",
+    },
     -- Entry point from anywhere. mkdp's server exposes no directory index, so
     -- browsing happens on the Neovim side: pick any markdown under cwd, open
-    -- it, hand that buffer to mkdp. `;` finds the destination; the buffer-local
+    -- it, hand that buffer to the preview. `;` finds the destination; the buffer-local
     -- ,p (<localleader>p) toggles preview once that file is current.
     {
       ";P",
@@ -43,14 +50,7 @@ return {
             -- the file can land in the picker's own window.
             vim.schedule(function()
               vim.cmd.edit(vim.fn.fnameescape(path))
-              -- Buffer-local, so absent for a file mkdp does not claim; the
-              -- pick has still opened the file, which is then the whole result.
-              if vim.fn.exists(":MarkdownPreview") ~= 2 then
-                vim.notify(("MarkdownPreview is not available for filetype %q (not in g:mkdp_filetypes)")
-                  :format(vim.bo.filetype), vim.log.levels.WARN)
-                return
-              end
-              vim.cmd("MarkdownPreview")
+              require("tillervim.util.markdown_preview").open()
             end)
           end,
         })

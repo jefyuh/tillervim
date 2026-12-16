@@ -567,6 +567,16 @@ or a running session are available.
 | CodeDiff | Review | `,C` feedback on the hunk / selection / file · `,S` / `,U` stage / unstage the hunk · `,X` discard the hunk back to baseline |
 | Terminal | Sessions | `,1`–`,9` choose terminal 1–9 in Normal mode (`<C-\><C-n>` first) |
 
+`,p` shows a Markdown file as github.com would: it runs `gh markdown-preview`
+(install it once with `gh extension install yusukebe/gh-markdown-preview`),
+which sends the saved file to GitHub's API and reloads on write. When the API
+cannot be reached, `gh` or the extension is missing, or the buffer has no file,
+it falls back to markdown-preview.nvim, which renders locally and follows the
+cursor but passes raw HTML through, so a bare `<title>` in prose cuts the page
+short. `vim.g.markdown_preview_github = false` in `lua/config/options.lua`
+keeps every preview local. `;P` picks a Markdown file under the working
+directory and previews it the same way.
+
 CodeDiff is a view layered on a filetype: a Markdown diff keeps `,p`/`,m` and
 adds its own sections. `,z` and `,I` work in every window of every view, its
 file or history panel included; `,P` and `,B` exist only in a view with a file

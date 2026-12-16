@@ -489,6 +489,14 @@ Dart 热重载/重启需要兼容且正在运行的 DAP 会话。菜单列出的
 | CodeDiff | 审阅 | `,C` 对 hunk / 选区 / 文件写反馈 · `,S` / `,U` 暂存 / 取消暂存这个 hunk · `,X` 把这个 hunk 丢弃回基线 |
 | 终端 | 会话 | Normal 模式下 `,1`–`,9` 选择终端 1–9（先按 `<C-\><C-n>`） |
 
+`,p` 按 github.com 的样子显示 Markdown 文件：它运行 `gh markdown-preview`
+（先执行一次 `gh extension install yusukebe/gh-markdown-preview`），把已保存的文件
+发给 GitHub API 渲染，写入后自动刷新。API 不可达、缺少 `gh` 或该扩展、或者 buffer
+没有对应文件时，退回到 markdown-preview.nvim：它在本地渲染并跟随光标，但原样输出
+HTML，正文里裸写的 `<title>` 会让页面在那里截断。在 `lua/config/options.lua` 里设
+`vim.g.markdown_preview_github = false` 可以让预览始终走本地。`;P` 在工作目录下选
+一个 Markdown 文件，用同样的方式预览。
+
 CodeDiff 是叠加在文件类型之上的视图：Markdown 差异文件保留 `,p`/`,m`，同时加上
 它自己的分区。`,z` 和 `,I` 在每个视图的每个窗口里都可用，文件面板和历史面板也一样；
 `,P` 和 `,B` 只出现在有文件面板的视图里（状态视图和 revision 对比），历史视图里没有。
