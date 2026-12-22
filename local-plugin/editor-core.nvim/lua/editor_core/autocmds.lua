@@ -163,6 +163,43 @@ autocmd("FileType", {
 -- terminal is never closed, and terminal mode is never left.
 -- BufEnter covers switching back to the buffer; CursorHold covers staying in it
 -- (fires `updatetime` ms after the cursor stops -- 300ms here).
+--
+-- A bare `:checktime` checks only buffers shown in a window. A hidden one stays
+-- open in its language server, which trusts the editor's text over the disk: a
+-- declaration an agent moved out of a hidden file is still there for the server
+-- and reported as a duplicate. So hidden buffers are checked by number.
+-- Modified ones are left alone (that check would prompt about a buffer nobody
+-- is looking at; showing it asks then), and so are deleted files.
+local function check_hidden_buffers()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and #vim.fn.win_findbuf(buf) == 0
+      and vim.bo[buf].buftype == "" and not vim.bo[buf].modified then
+      local autoread = vim.bo[buf].autoread
+      if autoread == nil then autoread = vim.go.autoread end
+      local name = vim.api.nvim_buf_get_name(buf)
+      if autoread and name ~= "" and vim.uv.fs_stat(name) then
+        pcall(vim.cmd.checktime, buf)
+      end
+    end
+  end
+end
+
+-- Nvim visits a hidden buffer, even to read an option, through a temporary
+-- window that first shows the current buffer at full width. Were that a
+-- terminal, its grid would widen and rewrap under the agent running in it. So
+-- the check runs from a window that is not one; a tabpage with none waits.
+local function reload_hidden_buffers()
+  if vim.fn.mode() == "c" or vim.fn.getcmdwintype() ~= "" then return end
+  local wins = vim.api.nvim_tabpage_list_wins(0)
+  table.insert(wins, 1, vim.api.nvim_get_current_win())
+  for _, win in ipairs(wins) do
+    if vim.bo[vim.api.nvim_win_get_buf(win)].buftype ~= "terminal" then
+      return vim.api.nvim_win_call(win, check_hidden_buffers)
+    end
+  end
+end
+
+local hidden_check_pending = false
 autocmd({
   "FocusGained", "TermClose", "TermLeave",
   "BufEnter", "CursorHold", "CursorHoldI",
@@ -183,14 +220,24 @@ autocmd({
     -- Best effort: textlock refuses it as well (E565), and a poll that fires
     -- again within `updatetime` has nothing to say about a skipped turn.
     pcall(vim.cmd, "checktime")
+
+    -- Outside this autocommand, or the reload's own events would not fire.
+    if hidden_check_pending then return end
+    hidden_check_pending = true
+    vim.schedule(function()
+      hidden_check_pending = false
+      reload_hidden_buffers()
+    end)
   end,
 })
 
 -- Reloading is otherwise silent, which is worse than not reloading: you keep
--- reading what you believe is the old content. Say so.
+-- reading what you believe is the old content. Say so, for a buffer on screen;
+-- an agent's edit across many hidden files needs no notice for each.
 autocmd("FileChangedShellPost", {
   group = augroup("checktime", { clear = false }),
-  callback = function()
+  callback = function(event)
+    if #vim.fn.win_findbuf(event.buf) == 0 then return end
     vim.notify("File changed on disk -- buffer reloaded", vim.log.levels.WARN)
   end,
 })
