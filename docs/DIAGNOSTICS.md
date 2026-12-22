@@ -185,6 +185,13 @@ state. After files move across packages, workspace symlinks change, or project
 configs are added, try `<leader>mr`. In Go buffers prefer `,G`, which also
 clears the gopls cache before restarting.
 
+Errors that a command-line build does not show (for example `method X already
+declared`) can come from an open buffer that is older than its file, since a
+server reads open buffers instead of the disk. Unmodified buffers, hidden ones
+included, reload on focus, on entering a buffer and when the cursor rests. A
+buffer with unsaved changes, or whose file was deleted, does not: save, reload
+(`:e!` drops the changes) or delete that buffer.
+
 `,r` checks the server's `prepareRename` (when supported) and references before
 opening IncRename. An unsupported position, empty references, server error or
 five-second timeout produces a `Cannot rename: ...` error notification, available
