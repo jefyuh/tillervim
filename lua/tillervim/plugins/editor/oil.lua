@@ -126,4 +126,8 @@ return {
     }
     return opts
   end,
+  config = function(_, opts)
+    require("tillervim.util.oil_links").setup()
+    require("oil").setup(opts)
+  end,
 }

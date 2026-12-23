@@ -1059,6 +1059,11 @@ sourcemap mapping is derived from. Nothing else needs configuring; a hand-set
   and tells no one, so a long command copied from it keeps those breaks. Its
   `/copy` (or `/copy N`) copies the response as written, with a picker for
   each code block.
+- **Oil shows `%0a` in a symlink target** — Oil uses one row per entry.
+  TillerVim percent-encodes targets containing a newline so the directory can
+  be displayed and edited. On those rows, `%0a` means newline and `%25`
+  means a literal percent sign. Removing an unwanted trailing `%0a` and
+  saving changes the link target. Saving edits elsewhere preserves it.
 - **Oil opens from an agent panel but focus stays in the TUI, and `q` hides the
   terminal** — Snacks protects terminal windows from buffer replacement. The
   `-` and `;o` mappings now focus an editor window in the current tab before
