@@ -349,7 +349,8 @@ Press any of them and **wait half a second** — a menu appears showing what is
 available. You never have to memorize this document; the menu is the
 documentation.
 
-`<Space>?` opens a one-page cheat sheet at any time.
+`<Space><Space>` searches every keymap, Ex command and subcommand in one flat
+list; `<Space>?` opens a one-page cheat sheet at any time.
 
 ---
 
@@ -707,6 +708,7 @@ is open beside your code.
 
 | Key | Group | Contains |
 |---|---|---|
+| `<Space><Space>` | Command palette | flat fuzzy search over every keymap, Ex command and 2nd-level subcommand (`<CR>` runs, `<Tab>` edits in `:`) |
 | `<Space>g` | Git | status, blame, hunks, inline diff (`gD`), lazygit (`gg`), diff and history views (`gv`, `gm`, `gk`, `gh` / `gH`), saved baselines (`gK`) |
 | `<Space>G` | GitHub | PRs, issues, reviews |
 | `<Space>d` | Debug | breakpoints, step, inspect |
@@ -1210,9 +1212,11 @@ hooked. Setup edits require restart; HTTP key switches are process-local.
 
 1. **Press the prefix and wait.** `;`, `,`, `s` or `<Space>` all show a
    menu after a moment. This is the fastest answer.
-2. **`<Space>?`** — one page listing every prefix and the common keys.
-3. **`<Space>mk`** — search all keymaps by description.
-4. **`;;`** — reopens whatever you searched last, if you lost a result list.
+2. **`<Space><Space>`** — flat command palette across keymaps, Ex commands and
+   auto-discovered 2nd-level subcommands (`<CR>` runs, `<Tab>` pre-fills `:` for arguments).
+3. **`<Space>?`** — one page listing every prefix and the common keys.
+4. **`<Space>mk`** — search keymaps alone by description.
+5. **`;;`** — reopens whatever you searched last, if you lost a result list.
 
 The menus are generated from the configuration itself, so they cannot drift out
 of date the way a document can.

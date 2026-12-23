@@ -1157,7 +1157,7 @@ sourcemap mapping is derived from. Nothing else needs configuring; a hand-set
 
 - `:verbose map <lhs>` / `:verbose nmap <lhs>` — where a mapping was set
 - `:verbose set <option>?` — where an option was last set
-- which-key popup (press a prefix and wait); `<leader>?` is the trigger cheatsheet
+- which-key popup (press a prefix and wait); `<leader><space>` searches live keymaps, commands and auto-discovered subcommands; `<leader>?` is the trigger cheatsheet
 - **A filetype or view section is missing from `,`** — check
   `:setlocal filetype? buftype?`, then `:verbose nmap ,v` (replace `,v` with the expected key).
   Headings classify existing mappings; they do not create actions. Python and

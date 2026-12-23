@@ -70,7 +70,8 @@ return {
     -- a confirmation an unstaged hunk is discarded from the working tree.
     { ";c",       function() Snacks.picker.git_diff() end,                                          desc = "Git hunks" },
 
-    -- ── <leader>m — Manage the editor ────────────────────────────────────
+    -- ── <leader><space> / <leader>m — Command palette & Manage ──────────
+    { "<leader><space>", function() require("tillervim.util.palette").open() end, desc = "Command palette", mode = { "n", "x" } },
     { "<leader>mf", function() Snacks.picker.files({ cwd = require("tillervim.util.cwd").config_root() }) end, desc = "Find Nvim config file" },
     {
       "<leader>mF",
@@ -274,6 +275,28 @@ return {
           -- This filter also applies to the buffers source in smart find.
           filter = {
             filter = function(item) return item.buftype ~= "terminal" end,
+          },
+        },
+        command_palette = {
+          title = "Command Palette",
+          preview = "preview",
+          finder = function(o, ctx) return require("tillervim.util.palette").finder(o, ctx) end,
+          format = function(item, picker) return require("tillervim.util.palette").format(item, picker) end,
+          confirm = function(picker, item) return require("tillervim.util.palette").confirm(picker, item) end,
+          actions = {
+            edit_cmd = function(picker, item) return require("tillervim.util.palette").edit_cmd(picker, item) end,
+          },
+          win = {
+            input = {
+              keys = {
+                ["<Tab>"] = { "edit_cmd", mode = { "i", "n" }, desc = "Edit in command line" },
+              },
+            },
+            list = {
+              keys = {
+                ["<Tab>"] = { "edit_cmd", desc = "Edit in command line" },
+              },
+            },
           },
         },
       },

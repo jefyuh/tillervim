@@ -347,7 +347,7 @@ local sections = {
     { "dev",     icon = "󰅱 ", color = "azure",  keys = { "a", "d", "t", "x" } },
     { "vcs",     icon = "󰘬 ", color = "orange", keys = { "g", "G" } },
     { "editor",  icon = "󰈔 ", color = "cyan",   keys = { "b", "y", "<tab>", "u" } },
-    { "system",  icon = "󰒓 ", color = "grey",   keys = { "m", "s", "q" } },
+    { "system",  icon = "󰒓 ", color = "grey",   keys = { "<space>", "m", "s", "q" } },
   },
 
   ["<leader>g"] = {

@@ -4,7 +4,7 @@ This document provides detailed documentation for all utility modules in the Neo
 
 ## Overview
 
-The utility modules provide focused helpers for logging, debug inspection, LSP, table manipulation, macOS input sources, terminals, windows, gitsigns' diff split, review baselines, the CodeDiff views, and running the current file. The AI modules follow, with the review loop's under [AI Review](#ai-review-agent_workbenchreview). For diagnostic and debugging workflows (health checks, profiling, LSP/treesitter inspection), see [DIAGNOSTICS.md](DIAGNOSTICS.md).
+The utility modules provide focused helpers for logging, debug inspection, LSP, table manipulation, macOS input sources, terminals, windows, gitsigns' diff split, review baselines, the CodeDiff views, the flat command palette, and running the current file. The AI modules follow, with the review loop's under [AI Review](#ai-review-agent_workbenchreview). For diagnostic and debugging workflows (health checks, profiling, LSP/treesitter inspection), see [DIAGNOSTICS.md](DIAGNOSTICS.md).
 
 ## Core Utilities
 
@@ -927,6 +927,36 @@ and says why. A buffer without a readable file and
 local preview is re-pointed, not restarted, because mkdp loses a start that
 follows its own stop too closely. `plugins/editor/markdown-preview.lua` declares
 `,p` and `;P`; requiring the helper starts nothing.
+
+## Command Palette (`tillervim.util.palette`)
+
+```lua
+local palette = require("tillervim.util.palette")
+
+palette.open(opts?)              -- open Snacks.picker.command_palette, capturing any Visual selection
+palette.default_subcommands      -- per-command overrides, exclusions and static previews for unloaded `cmd` plugins
+palette.default_descs            -- natural-language descriptions for opaque commands/subcommands
+```
+
+Registered as the `command_palette` source on `snacks.nvim` (`<leader><space>` in
+Normal and Visual modes). `finder` merges buffer-local and global keymaps
+(enriched with their `whichkey_spec` domain group and deduplicated against pure
+`<Cmd>...<CR>` targets), top-level Ex commands (indexing Lua command
+descriptions while skipping Vimscript bodies), and 2nd-level subcommands.
+Subcommands are **auto-discovered** via `getcompletion(cmd .. " ", "cmdline")`
+for every loaded command with a custom completion function: unloaded
+`lazy.nvim` command stubs (`lazy/core/handler/cmd.lua`), package-installer
+registries (`*Install`, `*Uninstall`, `TSUpdate`) and non-identifier tokens
+(flags, `key=value`, file paths) are skipped automatically, while unloaded
+`cmd`-lazy dispatchers (`CodeDiff`, `Refactor`, `Minuet`) fall back to static
+subcommand lists so opening the palette wakes no lazy plugin and spawns no `git`
+process. `<CR>` executes ready items immediately and pre-fills `:` via
+`setcmdline` when an argument is required (`nargs` is `"1"`/`"+"`, a static
+subcommand ends with a space, or `needs_args` is set); `<Tab>` always pre-fills
+`:` for trailing arguments. Personal specs can customize
+`picker.sources.command_palette` (`auto_discover`, `max_auto_subcommands`,
+`builtins`, `subcommands` where `Cmd = false` excludes or `{ static, needs_args }`
+overrides, and `descs`) through `snacks.nvim` `opts`.
 
 ## CodeDiff Views (`git_review.view`, `git_review.actions`)
 

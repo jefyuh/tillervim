@@ -156,6 +156,7 @@ Do not edit the installed distribution's private `tillervim.config.*` modules.
 | `<leader>aV` / `av` | Start review round / review changes since baseline |
 | `,C` in Git views | Write review feedback |
 | `<leader>ax` / `ae` | Select HTTP key profile / inline edit |
+| `<leader><space>` | Search flat command palette (keymaps, commands and subcommands) |
 | `<leader>?` | Show live keybinding guide |
 
 Native Codex uses `--no-alt-screen --yolo` by default; customize

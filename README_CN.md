@@ -139,6 +139,7 @@ return {
 | `<leader>aV` / `av` | 开始 Review round / 查看基线之后的变化 |
 | Git 视图中的 `,C` | 编写反馈 |
 | `<leader>ax` / `ae` | 选择 HTTP key profile / 行内编辑 |
+| `<leader><space>` | 打开统一命令面板（平铺检索键位、命令与二级子命令） |
 | `<leader>?` | 查看实时按键指南 |
 
 原生 Codex 默认参数为 `--no-alt-screen --yolo`；通过 `agent-workbench.nvim` 的
