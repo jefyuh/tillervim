@@ -428,8 +428,8 @@ local function each_file_start(text, cb)
   end
 end
 
-local function open_local_file(resolved)
-  if opens_externally(resolved.path) then
+local function open_local_file(resolved, opts)
+  if (opts and opts.external) or opens_externally(resolved.path) then
     vim.ui.open(resolved.path)
     return
   end
@@ -448,7 +448,8 @@ end
 ---Open the nearest HTTP(S) URL or existing local file on this row (or Visual selection).
 ---In terminals, targets continue across rows the terminal wrapped, across `url`
 ---highlight extmarks, and across aligned table / TUI cells.
-function M.open()
+---@param opts? { external?: boolean } Use the system application for every local file.
+function M.open(opts)
   local mode = vim.fn.mode()
   if mode:find("^[vV\22]") then
     local region = vim.fn.getregion(vim.fn.getpos("."), vim.fn.getpos("v"), { type = mode })
@@ -463,7 +464,7 @@ function M.open()
     if selected ~= "" then
       local _, resolved = resolve_file_part({ url = selected, spans = {} })
       if resolved then
-        open_local_file(resolved)
+        open_local_file(resolved, opts)
       else
         vim.ui.open(selected)
       end
@@ -606,7 +607,7 @@ function M.open()
     end
   end
   if best and best.file then
-    open_local_file(best.resolved)
+    open_local_file(best.resolved, opts)
     return
   end
   local target = best and best.target or (vim.bo.buftype == "" and vim.fn.expand("%:p") or "")

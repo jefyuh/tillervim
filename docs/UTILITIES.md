@@ -139,7 +139,7 @@ local file on the current row (or the active Visual selection). URLs and binary
 media/document/archive deliverables (`.mp4`, `.mov`, `.mp3`, `.pdf`, Office/iWork,
 archives) use `vim.ui.open`; source, text and image file references use
 `:edit` (jumping to `:line`, `:line:col`, `:line-end`, or `#Lline` when present, including `file://` URIs and `url` highlight extmarks), focusing `editor_core.buffer.editor_target()` first so a chat or terminal
-panel remains intact. File candidates must exist and be regular files.
+panel remains intact. Normal and Visual `gX` call `open({ external = true })` to send the same target to `vim.ui.open`. For local files the system receives the resolved path without any line or column suffix. File candidates must exist and be regular files.
 Absolute and `~/` paths work; relative paths resolve beside an ordinary source
 file, against an agent or Snacks terminal's recorded `cwd`, or via the injected
 `opts.buffer_dir` callback (`tillervim.util.cwd.buffer_dir()` in the host)
@@ -177,7 +177,7 @@ target has wrapped, it never continues down a table column.
 Either part of a wrapped target resolves to the same destination. Blank rows,
 table separators and new URLs stop the lookup. Ordinary source lines are
 never joined.
-The module loads on the first `gx`; URL opening does not modify the buffer or cursor.
+Opening a URL with either key preserves the buffer and cursor.
 
 ### Working directories (`tillervim.util.cwd`)
 

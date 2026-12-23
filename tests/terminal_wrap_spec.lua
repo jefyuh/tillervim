@@ -406,6 +406,15 @@ do
     end
 
     vim.uv.os_homedir = function() return root .. "/home" end
+    local png = root .. "/home/03-audit-connected-thread.png"
+    vim.fn.writefile({}, png)
+    local png_panel = fixture({ "  （会话实测图：~/03-audit-", "  connected-thread.png）" }, true)
+    a.nvim_win_set_cursor(0, { 2, 4 })
+    opened = {}
+    vim.cmd("normal gX")
+    t.eq(opened, { png }, "gX opens the wrapped PNG in the system viewer")
+    t.eq(a.nvim_get_current_buf(), png_panel, "gX keeps focus in the terminal")
+
     local agy_panel = fixture({
       "    修复：已将仓库默认配置（local-plugin/agent-workbench.nvim/lua/agent_workbench/opt",
       "    ions.lua:10、lua/tillervim/config/ai.lua:15、local-plugin/agent-workbench.nvim/lu",
@@ -496,6 +505,13 @@ do
     a.nvim_feedkeys("gx", "mx", false)
     t.eq(a.nvim_buf_get_name(0), term_file, "Visual gx opens a wrapped terminal path in Nvim")
     t.eq(a.nvim_win_get_cursor(0), { 62, 2 }, "Visual gx jumps to :line:col")
+    a.nvim_set_current_win(framed_win)
+    a.nvim_win_set_cursor(framed_win, { 7, r7:find("local-plugin", 1, true) - 1 })
+    a.nvim_feedkeys("v", "nx", false)
+    a.nvim_win_set_cursor(framed_win, { 8, r8:find(":62:3", 1, true) + 4 - 1 })
+    a.nvim_feedkeys("gX", "mx", false)
+    t.eq(opened, { term_file }, "Visual gX passes the selected file to the OS without its line and column")
+    t.eq(a.nvim_get_current_buf(), framed, "Visual gX keeps focus in the terminal")
 
     -- Highlight extmarks carrying `url` open local files in Nvim even when the label omits the path.
     a.nvim_set_current_win(framed_win)

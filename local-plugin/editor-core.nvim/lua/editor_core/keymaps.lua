@@ -16,6 +16,9 @@ function M.setup()
   map({ "n", "x" }, "gx", function()
     require("editor_core.url").open()
   end, { desc = "Open URL / local file" })
+  map({ "n", "x" }, "gX", function()
+    require("editor_core.url").open({ external = true })
+  end, { desc = "Open URL / local file externally" })
 
   -- Nvim's own LSP defaults keep their behaviour; only the desc is rewritten.
   -- Theirs is the code ("vim.lsp.buf.references()"), which is what the popup

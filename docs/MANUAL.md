@@ -219,7 +219,7 @@ picks from it:
 | Drawer | Means | Examples |
 |---|---|---|
 | `[` `]` | previous / next X | `]d` diagnostic · `]e` error · `]h` git hunk · `]q` quickfix · `]r` reference · `]m` function · `]c` class · `]x` conflict · `]y` yank history. Uppercase = first / last: `[D` `]Q` `[B` `]B` |
-| `g` | go somewhere / about the thing under the cursor | `gd` definition · `gr` references · `gb` implementation · `gy` type · `gC` callers · `gs` JS source (JS/TS) · `K` docs · `gx` open URL / file · `gS` split / join · `gv` reselect |
+| `g` | go somewhere / about the thing under the cursor | `gd` definition · `gr` references · `gb` implementation · `gy` type · `gC` callers · `gs` JS source (JS/TS) · `K` docs · `gx` open URL / file · `gX` open externally · `gS` split / join · `gv` reselect |
 | `z` | folds and spelling | `zR` open all · `zM` close all · `za` toggle · `z=` suggestions · `zg` add to dictionary |
 | `Ctrl` | act now, no questions, the same in every mode | `<C-h/j/k/l>` windows · `<C-/>` terminal · `<C-o>` back the way you came · `<C-a>` `<C-x>` increment / decrement · `<C-r>` redo |
 
@@ -273,6 +273,8 @@ source file's directory, or the agent/Snacks terminal's recorded working directo
 Put paths containing spaces inside quotes or backticks. If there is no target,
 an ordinary file buffer retains the fallback of opening itself with the system
 application; terminals do nothing.
+
+Use `gX` in Normal or Visual mode to open the same target in the system default application. For example, press `gX` on a PNG path in terminal-Normal mode to open the image in your system viewer.
 
 In terminal-Normal mode, `gx` also joins targets enclosed in `(...)`, `<...>`,
 quotes, backticks, or fullwidth CJK brackets that wrap within a table column or
