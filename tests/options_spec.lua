@@ -7,7 +7,16 @@
 -- lost its quotes to the global conceallevel.
 local t = dofile("tests/helper.lua")
 require("lazy").load({ plugins = { "which-key.nvim" } })
+vim.cmd.edit("Makefile")
+vim.cmd("normal! G")
+local initial_win = vim.api.nvim_get_current_win()
+vim.cmd("vsplit")
+local split_win = vim.api.nvim_get_current_win()
+t.ok(#vim.fn.getjumplist()[1] > 0, "startup split inherits earlier jumps")
 vim.api.nvim_exec_autocmds("VimEnter", { modeline = false })
+t.eq(#vim.fn.getjumplist(initial_win)[1], 0, "startup clears jumps in the original window")
+t.eq(#vim.fn.getjumplist(split_win)[1], 0, "startup clears inherited jumps in the split")
+vim.api.nvim_win_close(split_win, false)
 t.ok(vim.wait(1000, function() return require("which-key.config").loaded end), "which-key setup finishes")
 
 local root = vim.fn.tempname()

@@ -10,7 +10,10 @@ function M.setup(opts)
     })[key], "Unknown editor_core option: " .. tostring(key))
   end
   for group, allowed in pairs({
-    behaviors = { input_method = true, restore_cursor = true, highlight_yank = true, autoread = true },
+    behaviors = {
+      input_method = true, restore_cursor = true, highlight_yank = true, autoread = true,
+      clear_jumps_on_start = true,
+    },
     formatting = { autoformat = true },
   }) do
     assert(opts[group] == nil or type(opts[group]) == "table", "editor_core." .. group .. " must be a table")

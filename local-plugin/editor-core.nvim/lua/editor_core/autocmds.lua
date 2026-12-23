@@ -15,6 +15,20 @@ local augroup = vim.api.nvim_create_augroup
 -- previous input method in Insert and terminal-input modes.
 if opts.input_method ~= false then require("editor_core.input_method").setup() end
 
+-- ShaDa restores jumps before VimEnter. Startup splits can inherit them too.
+if opts.clear_jumps_on_start then
+  autocmd("VimEnter", {
+    group = augroup("clear_jumps_on_start", { clear = true }),
+    once = true,
+    callback = function()
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        vim.api.nvim_win_call(win, vim.cmd.clearjumps)
+      end
+    end,
+    desc = "Clear jump history in startup windows",
+  })
+end
+
 --- Window Management Commands
 --- Custom commands for efficient window handling
 

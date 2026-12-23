@@ -14,7 +14,16 @@ no mappings. Configure individual mappings with ordinary `vim.keymap.set/del`
 after setup. Callable feature APIs remain available without the default keys.
 
 Distribution defaults live under `lua/tillervim/config/`; personal overrides use
-the native lazy.nvim spec. The runtime owns private compatibility
+the native lazy.nvim spec. TillerVim enables `behaviors.clear_jumps_on_start`
+by default. At `VimEnter` it clears the jump list once in each startup window,
+so Ctrl-O and Ctrl-I follow jumps made during this session. To keep the jump
+history restored from ShaDa, add this entry to your personal plugin specs:
+
+```lua
+{ "editor-core.nvim", opts = { behaviors = { clear_jumps_on_start = false } } }
+```
+
+The runtime owns private compatibility
 settings and behavior. `editor_core.options`, `keymaps`, `autocmds` apply them;
 which-key renders metadata and is not required for actions or the generated
 `editor_core.keyguide.show()` guide. Oil, Snacks and Aerial specs translate the
