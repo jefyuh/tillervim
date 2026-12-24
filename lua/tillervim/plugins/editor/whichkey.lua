@@ -304,7 +304,8 @@ return {
     install_section_headings()
     -- Spec data lives in lua/tillervim/config/whichkey_spec.lua; the imperative keymaps
     -- are in local-plugin/editor-core.nvim/lua/editor_core/keymaps.lua (installed by editor-core at startup).
-    whichkey.add(Spec.spec)
+    -- Copy before handing over: which-key consumes the list in place.
+    whichkey.add(vim.deepcopy(Spec.spec))
     install_filetype_descs()
   end,
 }

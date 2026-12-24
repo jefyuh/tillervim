@@ -37,6 +37,13 @@ t.ok(not loaded("codediff.nvim"), "codediff.nvim starts unloaded")
 t.ok(not loaded("refactoring.nvim"), "refactoring.nvim starts unloaded")
 t.ok(not loaded("codecompanion.nvim"), "codecompanion.nvim starts unloaded")
 
+-- Load which-key BEFORE the first palette.finder() call, mirroring an interactive
+-- session after VeryLazy: whichkey.add() must not empty Spec.spec in place.
+require("lazy").load({ plugins = { "which-key.nvim" } })
+vim.api.nvim_exec_autocmds("VimEnter", { modeline = false })
+t.ok(#require("tillervim.config.whichkey_spec").spec > 20,
+  "whichkey_spec.spec stays intact after which-key loads")
+
 local items = palette.finder({}, nil)
 t.ok(#items > 200, "finder returns merged keymaps, commands and subcommands")
 
@@ -70,7 +77,12 @@ t.ok(by_cmd["Lazy load"] ~= nil and by_cmd["Lazy load"].needs_args == true,
 t.ok(by_cmd["AI info"] ~= nil, ":AI info is expanded dynamically")
 t.ok(by_cmd["lsp restart"] ~= nil, "builtin :lsp subcommands are expanded")
 
--- Keymap domain enrichment & <Cmd>...<CR> deduplication.
+-- Keymap domain enrichment, badge alignment, lazy-stub preview & deduplication.
+t.ok(by_key["<Space>mf"] ~= nil and by_key["<Space>mf"].badge == "Manage",
+  "<leader>mf keeps its Manage badge even after which-key has loaded")
+t.ok(by_key["gO"] ~= nil and by_key["gO"].badge == "LSP"
+  and by_key["gO"].display_desc == "Document symbols (Nvim default)",
+  "[LSP] prefix moves cleanly into the 12-col LSP badge")
 t.ok(by_key["<Space>dc"] ~= nil and by_key["<Space>dc"].group == "Debug",
   "<leader>dc carries its Debug domain group")
 t.ok(by_key["<Space>dc"].text:find("Debug", 1, true) ~= nil
@@ -82,6 +94,31 @@ t.ok(by_key["<Space>ml"] ~= nil and by_key["<Space>ml"].cmd == "Lazy",
   "<leader>ml records its underlying :Lazy command")
 t.eq(by_cmd["Lazy"], nil, "top-level :Lazy is merged into <leader>ml instead of duplicated")
 t.eq(by_key["<Space><Tab><Tab>"], nil, "duplicate hidden alias <leader><tab><tab> is deduplicated")
+t.eq(by_cmd["CodeDiff"].file, nil, "unloaded lazy command stub does not preview lazy/core/handler/cmd.lua")
+t.ok((by_cmd["CodeDiff"].preview.text or ""):find("lazy%-loaded on first run") ~= nil,
+  "unloaded lazy command stub shows a clean metadata summary card")
+t.ok(by_cmd["TillerSync"].file ~= nil and by_cmd["TillerSync"].file:find("lua/tillervim/init.lua", 1, true) ~= nil,
+  "loaded Lua command previews its real definition file on <M-p>")
+if by_cmd["Open"] and by_cmd["Open"].desc then
+  t.ok(not by_cmd["Open"].desc:find("See :help", 1, true), "trailing ':help' boilerplate is trimmed from command desc")
+end
+
+-- Format aligns Column 3 descriptions at the exact same display column across
+-- keymap, command and subcommand rows: [icon(3) + badge(12) + trigger(28)].
+local function rendered_desc_col(it, needle)
+  local parts = {}
+  for _, chunk in ipairs(palette.format(it, nil)) do
+    if type(chunk[1]) == "string" then parts[#parts + 1] = chunk[1] end
+  end
+  local line = table.concat(parts)
+  local idx = assert(line:find(needle, 1, true), needle .. " is present in formatted row: " .. line)
+  return vim.fn.strdisplaywidth(line:sub(1, idx - 1))
+end
+local col_km = rendered_desc_col(by_key["<Space>mf"], "Find Nvim config file")
+local col_cmd = rendered_desc_col(by_cmd["TillerSync"], "Install missing TillerVim dependencies")
+local col_sub = rendered_desc_col(by_cmd["Lazy health"], "Run lazy.nvim health check")
+t.eq(col_km, col_cmd, "keymap and command descriptions align at the same display column")
+t.eq(col_km, col_sub, "keymap and subcommand descriptions align at the same display column")
 
 -- Lua user command descriptions are searchable; Vimscript bodies are excluded.
 t.ok(by_cmd["TillerSync"] ~= nil
@@ -184,6 +221,12 @@ local p1 = palette.open({
 t.ok(vim.wait(2000, function()
   return p1.input and p1.input.win:buf_valid() and p1:count() > 0
 end, 10), "command palette picker opens")
+t.ok(not (p1.preview and p1.preview.win and p1.preview.win:valid()),
+  "source preview pane is hidden by default for a clean single-column layout")
+p1:action("toggle_preview")
+t.ok(vim.wait(500, function() return p1.preview and p1.preview.win and p1.preview.win:valid() end, 10),
+  "<M-p> (toggle_preview) opens the source preview pane on demand")
+p1:action("toggle_preview")
 palette.confirm(p1, custom_by_cmd["PaletteProbe alpha"])
 t.ok(vim.wait(1000, function() return _G.__palette_probe_ran == "alpha" end, 10),
   "<CR> executes a ready 2nd-level subcommand directly")

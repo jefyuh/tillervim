@@ -939,7 +939,9 @@ palette.default_descs            -- natural-language descriptions for opaque com
 ```
 
 Registered as the `command_palette` source on `snacks.nvim` (`<leader><space>` in
-Normal and Visual modes). `finder` merges buffer-local and global keymaps
+Normal and Visual modes), opening in a centered single-column layout with the
+source preview hidden by default (`<M-p>` toggles preview on demand). `finder`
+merges buffer-local and global keymaps
 (enriched with their `whichkey_spec` domain group and deduplicated against pure
 `<Cmd>...<CR>` targets), top-level Ex commands (indexing Lua command
 descriptions while skipping Vimscript bodies), and 2nd-level subcommands.

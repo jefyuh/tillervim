@@ -280,6 +280,26 @@ return {
         command_palette = {
           title = "Command Palette",
           preview = "preview",
+          layout = {
+            hidden = { "preview" },
+            layout = {
+              backdrop = false,
+              box = "horizontal",
+              width = 0.65,
+              min_width = 88,
+              max_width = 124,
+              height = 0.68,
+              {
+                box = "vertical",
+                border = true,
+                title = "{title} {live} {flags}",
+                title_pos = "center",
+                { win = "input", height = 1, border = "bottom" },
+                { win = "list", border = "none" },
+              },
+              { win = "preview", title = "{preview}", border = true, width = 0.48 },
+            },
+          },
           finder = function(o, ctx) return require("tillervim.util.palette").finder(o, ctx) end,
           format = function(item, picker) return require("tillervim.util.palette").format(item, picker) end,
           confirm = function(picker, item) return require("tillervim.util.palette").confirm(picker, item) end,

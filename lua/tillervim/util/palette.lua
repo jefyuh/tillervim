@@ -167,11 +167,16 @@ local function domain_groups()
   local ok, Spec = pcall(require, "tillervim.config.whichkey_spec")
   if ok and type(Spec.spec) == "table" then
     local skip = { g = true, z = true, ["["] = true, ["]"] = true, gr = true }
+    local short_labels = {
+      ["File/view actions"] = "File/view",
+      ["Messages/notifications"] = "Messages",
+    }
     for _, entry in ipairs(Spec.spec) do
-      local raw = type(entry[1]) == "string" and entry[1] or nil
+      local raw = type(entry[1]) == "string" and entry[1]
+        or (type(entry.lhs) == "string" and entry.lhs or nil)
       if raw and entry.group and not skip[raw] then
         local norm = Snacks.util.normkey(vim.keycode(raw))
-        local label = entry.group == "File/view actions" and "File/view" or entry.group
+        local label = short_labels[entry.group] or entry.group
         groups[#groups + 1] = { prefix = norm, label = label }
       end
     end
@@ -204,6 +209,41 @@ local function extract_ex_cmd(rhs)
   return inner:gsub("^:+", "")
 end
 
+---@param norm_lhs string
+---@param desc string
+---@param mode? string
+---@return string badge, string display_desc
+local function badge_and_label(norm_lhs, desc, mode)
+  local bracket_tag, rest = desc:match("^%[([%w_%-]+)%]%s*(.+)$")
+  if bracket_tag and rest and rest ~= "" then
+    return bracket_tag, rest
+  end
+  local group = group_for_lhs(norm_lhs)
+  if group then return group, desc end
+  if norm_lhs:find("^[%[%]]") then return "Motion", desc end
+  if norm_lhs == "<C-,>" or norm_lhs:find("^<C%-[HJKL]>")
+    or norm_lhs:find("^<C%-Up>") or norm_lhs:find("^<C%-Down>")
+    or norm_lhs:find("^<C%-Left>") or norm_lhs:find("^<C%-Right>") then
+    return "Window", desc
+  end
+  if norm_lhs == "<C-/>" or mode == "t" then return "Terminal", desc end
+  if norm_lhs == "<C-.>" then return "AI", desc end
+  if norm_lhs:find("^z") then return "Fold/spell", desc end
+  return "Editor", desc
+end
+
+---@param text? string
+---@return string?
+local function clean_desc(text)
+  if type(text) ~= "string" then return nil end
+  local line = vim.trim(text:gsub("%s+", " "))
+  if line == "" then return nil end
+  -- Trim trailing `:help` cross-references and periods from third-party/builtin descs.
+  line = line:gsub("%.%s+See%s+:help%s+%S+%s*$", "")
+  line = line:gsub("([^%.])%.$", "%1")
+  return line
+end
+
 ---@param fn? function
 ---@return string? file, snacks.picker.Pos? pos
 local function callback_source(fn)
@@ -211,6 +251,9 @@ local function callback_source(fn)
   local info = debug.getinfo(fn, "S")
   if info and info.what == "Lua" and type(info.source) == "string" and info.source:sub(1, 1) == "@" then
     local file = info.source:sub(2):gsub("^vim/", (vim.env.VIMRUNTIME or "") .. "/lua/vim/")
+    -- Unloaded lazy.nvim stubs point at lazy's internal handler wrappers rather
+    -- than the plugin's real implementation; fall back to metadata preview.
+    if file:find("/lazy/core/handler/", 1, true) then return nil, nil end
     local pos = (info.linedefined and info.linedefined > 0) and { info.linedefined, 0 } or nil
     return file, pos
   end
@@ -386,8 +429,19 @@ function M.finder(opts, ctx)
           local top_name = ex_cmd and ex_cmd:match("^(%S+)") or nil
           local cmd_def = top_name and commands[top_name] or nil
           local group = group_for_lhs(norm_lhs)
+          local badge, display_desc = badge_and_label(norm_lhs, desc, km.mode)
           local file, pos = callback_source(km.callback)
           local is_local = (km.buffer or 0) > 0
+
+          local preview_lines = {
+            "-- Keymap",
+            ("badge   = %q"):format(badge),
+            ("desc    = %q"):format(desc),
+            ("key     = %q"):format(norm_lhs),
+            ("mode    = %q"):format(km.mode or km_mode),
+          }
+          if is_local then preview_lines[#preview_lines + 1] = "scope   = \"buffer-local\"" end
+          if ex_cmd then preview_lines[#preview_lines + 1] = ("command = %q"):format(":" .. ex_cmd) end
 
           local item = {
             kind = "keymap",
@@ -395,7 +449,9 @@ function M.finder(opts, ctx)
             km = km,
             key = norm_lhs,
             group = group,
+            badge = badge,
             desc = desc,
+            display_desc = display_desc,
             cmd = ex_cmd,
             nargs = cmd_def and cmd_def.nargs or nil,
             accepts_range = cmd_def ~= nil and cmd_def.range ~= nil,
@@ -404,10 +460,11 @@ function M.finder(opts, ctx)
             file = file,
             pos = pos,
             preview = file and "file" or {
-              text = vim.inspect(km),
+              text = table.concat(preview_lines, "\n"),
               ft = "lua",
             },
             text = table.concat({
+              badge,
               group or "",
               desc,
               norm_lhs,
@@ -443,11 +500,21 @@ function M.finder(opts, ctx)
     local def = commands[name]
     seen_cmds[name] = true
     if not bound_cmds[name] then
-      local desc = command_desc(name, def, descs)
+      local raw_desc = command_desc(name, def, descs)
+      local desc = clean_desc(raw_desc)
       local needs_args = def.nargs == "1" or def.nargs == 1 or def.nargs == "+"
       local file, pos = callback_source(def.callback)
+      local preview_lines = {
+        "-- Command",
+        ("command = %q"):format(":" .. name .. (needs_args and " <args>" or "")),
+      }
+      if desc then preview_lines[#preview_lines + 1] = ("desc    = %q"):format(desc) end
+      if def.nargs then preview_lines[#preview_lines + 1] = ("nargs   = %q"):format(tostring(def.nargs)) end
+      if is_lazy_stub(def) then preview_lines[#preview_lines + 1] = "status  = \"lazy-loaded on first run\"" end
+
       user_cmd_items[#user_cmd_items + 1] = {
         kind = "command",
+        badge = "Command",
         visual = visual ~= nil,
         cmd = name,
         desc = desc,
@@ -458,10 +525,10 @@ function M.finder(opts, ctx)
         file = file,
         pos = pos,
         preview = file and "file" or {
-          text = vim.inspect(def),
+          text = table.concat(preview_lines, "\n"),
           ft = "lua",
         },
-        text = table.concat({ ":" .. name, desc or "" }, " "),
+        text = table.concat({ "Command", ":" .. name, raw_desc or "" }, " "),
       }
     end
   end
@@ -501,10 +568,11 @@ function M.finder(opts, ctx)
 
         user_cmd_items[#user_cmd_items + 1] = {
           kind = "subcommand",
+          badge = "Subcmd",
           visual = visual ~= nil,
           cmd = full,
           parent = parent,
-          desc = desc,
+          desc = clean_desc(desc),
           needs_args = entry.needs_args,
           accepts_range = parent_def ~= nil and parent_def.range ~= nil,
           score_add = 12,
@@ -512,7 +580,7 @@ function M.finder(opts, ctx)
             text = table.concat(preview_lines, "\n"),
             ft = "lua",
           },
-          text = table.concat({ ":" .. full, desc or "" }, " "),
+          text = table.concat({ "Subcmd", ":" .. full, desc or "" }, " "),
         }
       end
     end
@@ -529,16 +597,17 @@ function M.finder(opts, ctx)
         local desc = descs[c]
         builtin_cmd_items[#builtin_cmd_items + 1] = {
           kind = "builtin",
+          badge = "Builtin",
           visual = visual ~= nil,
           cmd = c,
-          desc = desc,
+          desc = clean_desc(desc),
           accepts_range = false,
           score_add = -10,
           preview = {
             text = ("-- Builtin Ex command\n:%s"):format(c),
             ft = "vim",
           },
-          text = table.concat({ ":" .. c, desc or "" }, " "),
+          text = table.concat({ "Builtin", ":" .. c, desc or "" }, " "),
         }
       end
     end
@@ -553,10 +622,12 @@ function M.finder(opts, ctx)
 end
 
 ---@param item snacks.picker.Item
----@param picker snacks.Picker
-function M.format(item, picker)
+---@param _picker snacks.Picker
+function M.format(item, _picker)
   local ret = {} ---@type snacks.picker.Highlight[]
   local align = Snacks.picker.util.align
+  local COL_BADGE = 12
+  local COL_TRIGGER = 28
 
   if item.kind == "keymap" then
     local icon_drawn = false
@@ -574,39 +645,48 @@ function M.format(item, picker)
       ret[#ret + 1] = { align("󰌌 ", 3), "SnacksPickerKeymapLhs" }
     end
 
-    local label = item.desc
-    if item.group and not label:find("^%[") and not label:lower():find(item.group:lower(), 1, true) then
-      ret[#ret + 1] = { item.group, "SnacksPickerDirectory" }
-      ret[#ret + 1] = { " · ", "SnacksPickerComment" }
-      local used = vim.fn.strdisplaywidth(item.group) + 3
-      ret[#ret + 1] = { align(label, math.max(1, 42 - used)) }
-    else
-      ret[#ret + 1] = { align(label, 42) }
-    end
-    ret[#ret + 1] = { " " }
-    ret[#ret + 1] = { align(item.key, 14), "SnacksPickerKeymapLhs" }
+    -- Col 1: Domain badge
+    ret[#ret + 1] = { align(item.badge or "Editor", COL_BADGE, { truncate = true }), "SnacksPickerDirectory" }
+
+    -- Col 2: Keybinding trigger (+ optional buffer-local tag)
+    ret[#ret + 1] = { item.key, "SnacksPickerKeymapLhs" }
+    local trig_w = vim.fn.strdisplaywidth(item.key)
     if item.is_local then
-      ret[#ret + 1] = { " " }
-      ret[#ret + 1] = { align("buf", 4), "SnacksPickerBufNr" }
-    else
-      ret[#ret + 1] = { "     " }
+      ret[#ret + 1] = { " buf", "SnacksPickerBufNr" }
+      trig_w = trig_w + 4
     end
-    if item.cmd then
-      ret[#ret + 1] = { " :" .. item.cmd, "SnacksPickerComment" }
+    ret[#ret + 1] = { string.rep(" ", math.max(2, COL_TRIGGER - trig_w)) }
+
+    -- Col 3: Description (+ optional underlying Ex command)
+    local label = item.display_desc or item.desc
+    ret[#ret + 1] = { label }
+    if item.cmd and item.cmd:lower() ~= label:lower() then
+      ret[#ret + 1] = { "  :" .. item.cmd, "SnacksPickerComment" }
     end
     return ret
   end
 
   local is_builtin = item.kind == "builtin"
-  ret[#ret + 1] = { align("󰘳 ", 3), is_builtin and "SnacksPickerCmdBuiltin" or "SnacksPickerCmd" }
-  local cmd_display = ":" .. item.cmd .. (item.needs_args and " …" or "")
-  ret[#ret + 1] = {
-    align(cmd_display, 42),
-    is_builtin and "SnacksPickerCmdBuiltin" or "SnacksPickerCmd",
-  }
+  local cmd_hl = is_builtin and "SnacksPickerCmdBuiltin" or "SnacksPickerCmd"
+  local badge_hl = is_builtin and "SnacksPickerComment" or "SnacksPickerSpecial"
+
+  ret[#ret + 1] = { align("󰘳 ", 3), cmd_hl }
+  -- Col 1: Command kind badge
+  ret[#ret + 1] = { align(item.badge or "Command", COL_BADGE, { truncate = true }), badge_hl }
+
+  -- Col 2: Ex command / subcommand trigger
+  local cmd_name = ":" .. item.cmd
+  local suffix = item.needs_args and " …" or ""
+  ret[#ret + 1] = { cmd_name, cmd_hl }
+  if suffix ~= "" then
+    ret[#ret + 1] = { suffix, "SnacksPickerComment" }
+  end
+
+  -- Col 3: Description aligned with keymap descriptions
   if item.desc and item.desc ~= "" then
-    ret[#ret + 1] = { " " }
-    ret[#ret + 1] = { item.desc, "SnacksPickerDesc" }
+    local full_w = vim.fn.strdisplaywidth(cmd_name) + vim.fn.strdisplaywidth(suffix)
+    ret[#ret + 1] = { string.rep(" ", math.max(2, COL_TRIGGER - full_w)) }
+    ret[#ret + 1] = { item.desc }
   end
   return ret
 end
